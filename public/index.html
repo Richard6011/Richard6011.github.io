@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-scene="sky">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1724">
+  <title>Levi · 云海列车</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
+  <link rel="preload" href="./world.js" as="script">
+  <link rel="stylesheet" href="./app.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <main id="stage">
+    <div class="scenery" aria-hidden="true">
+      <canvas id="weather"></canvas>
+      <div id="express"></div>
+    </div>
+    <div id="viewport" hidden aria-label="可漫游的三维场景"></div>
+    <header>
+      <button id="brand" aria-label="Levi，回到首页">
+        <span>Levi</span>
+        <svg viewBox="0 0 120 36" fill="none" aria-hidden="true">
+          <path d="M3 32C42 18 80 21 104 9C115 3 96 1 79 5M14 35Q37 27 55 28" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M88 1l2.4 6.5L97 10l-6.6 2.4L88 19l-2.3-6.6L79 10l6.7-2.5Z" fill="currentColor"/>
+        </svg>
+      </button>
+      <nav aria-label="主导航">
+        <button class="active" data-action="home">首页</button>
+        <button data-action="projects">项目体验</button>
+        <button data-action="awards">荣誉</button>
+        <button data-action="about">关于我</button>
+      </nav>
+      <div class="tools">
+        <button id="audio" class="round" aria-label="打开环境音" title="打开环境音" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i></button>
+        <button id="fullscreen" class="round" data-icon="expand" aria-label="全屏浏览" title="全屏浏览"></button>
+        <button id="menu" class="round" data-icon="menu" aria-label="打开菜单" aria-expanded="false"></button>
+      </div>
+    </header>
+    <section id="cover" aria-label="云海列车首页">
+      <button type="button" id="train-hit" aria-label="点击列车，搭乘环线" title="搭乘环线"></button>
+      <div class="hero">
+        <div class="eyebrow"><span data-icon="train"></span><b></b>SKYBOUND EXPRESS</div>
+        <h1 id="title">云海列车</h1>
+        <p>你好，我是 <strong>Levi</strong>，我给机器人做视觉。<br>沿着云上的轨道，来试试我的比赛作品。</p>
+        <div class="hero-actions">
+          <button class="primary" id="enter"><span data-icon="gamepad"></span>开始漫游<span data-icon="arrow"></span></button>
+          <button class="secondary" data-action="projects"><span data-icon="cube"></span>项目体验</button>
+        </div>
+      </div>
+      <footer>
+        <div class="skies" aria-label="切换窗外景色">
+          <button aria-label="上一幕" data-icon="left"></button>
+          <span><b id="sky-name">晴空海岸</b><i id="sky-index">01 / 03</i></span>
+          <button aria-label="下一幕" data-icon="right"></button>
+        </div>
+        <button class="board" id="board"><span data-icon="train"></span>搭乘环线</button>
+        <button class="ticket" data-action="map"><span data-icon="map"></span><span>广场导览<small>STATION MAP</small></span><span data-icon="arrow"></span></button>
+      </footer>
+    </section>
+    <section id="hud" hidden aria-label="漫游控制">
+      <div class="hud-bar">
+        <div class="glass" id="location-name">星轨广场</div>
+        <button class="glass" id="map" data-action="map"><span data-icon="map"></span>导览图 <kbd>M</kbd></button>
+        <button class="glass" id="fly"><span data-icon="expand"></span><span>鸟瞰</span> <kbd>F</kbd></button>
+        <button class="glass" id="ride"><span data-icon="train"></span><span>乘车</span> <kbd>T</kbd></button>
+        <button class="glass" data-action="pause" aria-label="暂停漫游"><span data-icon="pause"></span><kbd>Esc</kbd></button>
+      </div>
+      <div id="markers"></div>
+      <canvas id="radar" width="288" height="288" aria-label="站点和当前朝向"></canvas>
+      <span id="star-count" aria-live="polite">★ 0 / 6</span>
+      <i id="aim"></i>
+      <div id="joystick" aria-label="拖动摇杆移动"><i></i></div>
+      <button class="glass" id="jump">跳跃</button>
+      <button class="glass" id="use" hidden></button>
+      <div class="walk-hint glass" id="hint">WASD 移动　·　鼠标转向　·　空格跳跃　·　Shift 奔跑　·　E 互动</div>
+    </section>
+    <section id="mission" hidden aria-label="项目体验"></section>
+    <div id="notice" role="status" hidden></div>
+  </main>
+  <dialog id="drawer" aria-labelledby="panel-title">
+    <button class="round close" aria-label="关闭" data-icon="close" autofocus></button>
+    <div id="content"></div>
+  </dialog>
+  <noscript>请开启 JavaScript 浏览互动场景与项目档案。</noscript>
+</body>
+</html>

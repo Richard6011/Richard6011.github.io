@@ -1,0 +1,155 @@
+import * as T from 'three';
+import { glowTexture } from './shapes.js';
+import { horizon,highlands } from './horizon.js';
+import { railway,exhibits } from './models.js';
+import { platform } from './platform.js';
+import { walkingControls } from './walk.js';
+import { worldHUD } from './hud.js';
+import { districts } from './districts.js';
+import { createExpress } from '../cover/index.js';
+import { createMission } from '../missions/index.js';
+import { passenger } from './transit.js';
+import { streets } from './streets.js';
+import { starHunt } from './stars.js';
+
+// 把固定建筑、树木的投影烘焙一次。动态列车、轨道仪和漂浮云不烘焙，避免残影或逐帧重绘阴影。
+function plazaShadows(renderer,light){
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  light.castShadow=true;
+  const size=matchMedia('(pointer:coarse)').matches?1024:2048;
+  light.shadow.mapSize.set(size,size);
+  const camera=light.shadow.camera;
+  Object.assign(camera,{left:-61,right:61,top:61,bottom:-61,near:.5,far:220});
+  light.shadow.bias=-.00025;light.shadow.normalBias=.052;
+  light.shadow.intensity=.8;
+  camera.updateProjectionMatrix();
+}
+function createScene(renderer){
+  const scene=new T.Scene(),updates=[],texture=glowTexture();
+  scene.background=new T.Color(0xffdfbc);
+  scene.fog=new T.FogExp2(0xffe5d0,.0074);
+  scene.add(new T.HemisphereLight(0xfff7ed,0xa7bfdc,1.58));
+  const light=new T.DirectionalLight(0xffdcaa,2.19);
+  light.position.set(65,81,-50);scene.add(light);
+  plazaShadows(renderer,light);
+  const rim=new T.DirectionalLight(0xfff2e3,.59);
+  rim.position.set(-8,7,12);scene.add(rim);
+  horizon(scene,updates);highlands(scene,updates);
+  const carriage=railway(scene,updates);
+  platform(scene,texture,updates);exhibits(scene,texture,updates);
+  districts(scene,texture,updates);
+  streets(scene,updates);
+  scene.traverse(obj=>{if(obj.isMesh&&obj.material?.isMeshStandardMaterial)obj.receiveShadow=true});
+  return {scene,updates,carriage};
+}
+
+// 世界按需创建一次。切换鸟瞰只改镜头，位置、跳跃和场景时间完整保留。
+// 三个模式共享同一个 WebGL 上下文，每个模式保留自己的镜头、时钟和交互范围。
+window.createEngine=()=>{
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
+  return {
+    cover:()=>createExpress(renderer),
+    map:(...args)=>createMap(renderer,...args),
+    mission:(...args)=>createMission(renderer,...args)
+  };
+};
+function createMap(renderer,viewport,markers,open){
+  const canvas=document.createElement('div');
+  canvas.className='walk-canvas';
+  viewport.append(canvas);
+  const camera=new T.PerspectiveCamera(68,1,.075,480);
+  const {scene,updates,carriage}=createScene(renderer);
+  const rider=passenger(carriage,camera,canvas);
+  const collect=starHunt(scene);
+  let riding=false;
+  let active=false,flying=false,raf,last=0,clock=0,w=0,h=0;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const hud=worldHUD(markers,camera,open,id=>{visit(id);controls.lock()});
+  const controls=walkingControls(camera,canvas,{
+    pick:hud.pick, interact:hud.interact, mouseMode:hud.mouseMode, pause:()=>open('pause')
+  });
+  // 只调整三维渲染分辨率，不缩放页面文字。连续慢帧才降档，避免单次编译着色器造成误判。
+  let frames=0,elapsed=0,scale=1,stable=0,framesPerSecond=0;
+  function pixelRatio(){
+    return Math.min(devicePixelRatio||1,1.65,Math.sqrt(2100000/(w*h)))*scale;
+  }
+  function adapt(dt){
+    if(dt<=0)return;
+    frames++;elapsed+=dt;
+    if(frames<5||elapsed<1.1)return;
+    framesPerSecond=Math.round(frames/elapsed);
+    const old=scale;
+    if(framesPerSecond<32){
+      scale=Math.max(.54,scale*(framesPerSecond<16 ? .73 : .88));stable=0;
+    }else if(framesPerSecond>56){
+      if(++stable>=5){scale=Math.min(1,scale+.09);stable=0}
+    }else stable=0;
+    if(old!==scale)renderer.setPixelRatio(pixelRatio());
+    frames=elapsed=0;
+  }
+  function resize(){
+    if(!active)return;
+    w=viewport.clientWidth;h=viewport.clientHeight;
+    if(!w||!h)return;
+    // 限制实际绘制像素。高刷新屏依旧逐帧处理输入，避免在鼠标转向上人为限帧。
+    renderer.setPixelRatio(pixelRatio());
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.fov=flying?54:riding?71:w<h?77:68;
+    camera.near=flying?1:.075;
+    camera.updateProjectionMatrix();
+    // 鸟瞰相机比步行镜头离场景远，因此缩小雾密度，保留远端展区和列车的颜色。
+    scene.fog.density=flying ? .0038 : riding?.0056:.0074;
+    if(flying){
+      const d=Math.max(154,145/camera.aspect);
+      camera.far=d+300;camera.updateProjectionMatrix();
+      camera.position.set(0,d*.86,d*.51+8);camera.lookAt(0,0,8);
+    }
+  }
+  function setFlight(next){
+    flying=next;hud.flight(next);controls.enable(active&&!flying&&!riding);resize();
+  }
+  function setRide(next){
+    riding=next;rider.show(next);
+    setFlight(false);
+    if(!next){controls.visit(rider.station);if(active)controls.lock()}
+  }
+  function visit(id){
+    if(riding){riding=false;rider.show(false);controls.enable(active)}
+    if(flying)setFlight(false);
+    controls.visit(id);
+  }
+  function frame(time){
+    if(!active)return;
+    raf=requestAnimationFrame(frame);
+    // 单次长掉帧不补算全部运动，避免浏览器切回前台时突然飞出一段路。
+    const elapsedSeconds=(time-last)/1000;
+    adapt(elapsedSeconds);
+    const dt=Math.max(0,Math.min(elapsedSeconds,.24));
+    last=time;controls.move(dt);
+    const step=reduce.matches&&!riding?0:dt;clock+=step;
+    for(const update of updates)update(clock,step,camera);
+    collect(clock,step,flying||riding?null:controls.position);
+    if(riding)rider.move();
+    renderer.render(scene,camera);if(!riding)hud.update(w,h);
+  }
+  function setActive(on){
+    if(active===on)return;
+    active=on;controls.enable(on&&!flying&&!riding);cancelAnimationFrame(raf);
+    if(on){
+      canvas.append(renderer.domElement);
+      renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+      resize();last=performance.now();raf=requestAnimationFrame(frame);
+    }
+  }
+  window.addEventListener('resize',resize);
+  return {
+    active:setActive,visit,lock:controls.lock,
+    toggleRide(){setRide(!riding)},
+    toggleFly(){if(riding){riding=false;rider.show(false)}setFlight(!flying);if(!flying)controls.lock()},
+    get fps(){return framesPerSecond},
+    setGain:controls.setGain,get gain(){return controls.gain}
+  };
+}

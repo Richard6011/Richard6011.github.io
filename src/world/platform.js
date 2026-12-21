@@ -1,0 +1,167 @@
+import * as T from 'three';
+import { Shapes,glow,random } from './shapes.js';
+import { layout,gardens,steps,paths } from './physics.js';
+import { locations } from '../data.js';
+
+const brass=0xcc9044,metal=0x27445a,cream=0xffe5ac,light=0xffefac;
+const circle=Math.PI*2;
+
+// 在水平面画真实圆环。实体外沿由圆柱支撑，地面装饰不参与行走判定。
+function annulus(parent,r,w,y,color,lit=false){
+  const band=new T.Mesh(new T.RingGeometry(r-w/2,r+w/2,144),
+    lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color}));
+  band.rotation.x=-Math.PI/2;band.position.y=y;parent.add(band);
+}
+function lamp(s,x,z,high=3.35){
+  s.tube(metal,x,high*.5,z,.076,high);
+  s.tube(metal,x,.27,z,.185,.54);
+  s.tube(brass,x,.54,z,.205,.084);
+  s.tube(brass,x,high-.33,z,.29,.085);
+  s.tube(light,x,high,z,.225,.63,null,true);
+  s.cone(metal,x,high+.46,z,.415,.39);
+  s.orb(brass,x,high+.7,z,.067,.1,.067);
+  for(const k of [-1,1])s.tube(metal,x+.22*k,high,z,.025,.67);
+}
+
+// 广场的六组花坛隔开直通桥。花树和可跳的圆台共享碰撞表中的实际位置。
+function grove(s,p,r,i){
+  const {x,z}=p;
+  s.tube(metal,x,.27,z,2.24,.54);s.tube(brass,x,.51,z,2.28,.1);
+  s.tube(0x739249,x,.59,z,2.2,.12);
+  s.beam(0x704832,[x,.5,z],[x+.32,3.5,z+.11],.29);
+  const colors=i%2?[0xfa977e,0xf5957c,0xffbc85,0xec6f71]:[0xe5973e,0xffbf49,0xb0af4c,0xf7cf57];
+  for(let j=0;j<12;j++){
+    const a=j*circle/12,px=x+Math.sin(a)*1.66,pz=z+Math.cos(a)*1.66;
+    s.beam(0x684339,[x+.24,2.28,z],[px,4.12,pz],.081);
+    s.rock(colors[j%4],px,4+r()*1.27,pz,1+r(),.89+r()*.66,1.48,[r(),r(),r()]);
+    s.rock(colors[(j+1)%4],x+Math.sin(a)*.99,5.53+r()*.73,z+Math.cos(a)*.99,1.45,1.47,1.29);
+    s.rock(j%2?0x8ca637:0x427a50,px,.87,pz,.73,.53,.69);
+    for(let k=0;k<3;k++)s.rock(k===1?0xff9572:0xffefa7,px+r()-.5,1.27+r()*.3,pz+r()-.5,.13,.13,.13);
+  }
+}
+function compass(scene,s,texture,updates){
+  // 黄金轨道仪是全区找方向的地标。外框静止，内框与小行星绕不同轴转动。
+  s.tube(metal,0,.22,0,3.46,.44);
+  s.tube(cream,0,.45,0,3.5,.092);
+  s.tube(0x40afc4,0,.505,0,3.17,.025);
+  s.tube(brass,0,.79,0,1.4,.63);
+  s.tube(metal,0,1.09,0,1.48,.23);
+  s.tube(cream,0,1.23,0,1.25,.08);
+  const dial=new Shapes(scene);
+  dial.orb(0xffcf55,0,0,0,1.06,1.06,1.06,true);
+  dial.ring(0xfff4bc,0,0,0,1.36,[0,0,0]);
+  for(const k of [-1,1]){
+    dial.ring(0xffdd80,0,0,0,2.42,[1.32,0,k*.43]);
+    dial.ring(brass,0,0,0,2.75,[.2,k*.76,0],false);
+  }
+  for(let i=0;i<20;i++){
+    const a=i*circle/20;
+    dial.rock(i%3===0?0xff892c:0xffef96,2.46*Math.sin(a),.9*Math.sin(a),2.46*Math.cos(a),i%5===0?.24:.08,.14,.14,null,true);
+  }
+  const mover=dial.finish();mover.position.y=4;
+  glow(scene,texture,0xffca56,0,4,0,9,.78);
+  for(let i=0;i<16;i++){
+    const a=i*circle/16;
+    for(let j=0;j<17;j++){
+      const t=j/17,d=1.19+t*1.77;
+      s.orb(0x93faff,d*Math.sin(a),1.1+4.8*t*(1-t)-.6*t,d*Math.cos(a),.029,.066,.029,true);
+    }
+  }
+  updates.push(t=>{mover.rotation.y=t*.31;mover.rotation.x=Math.sin(t*.56)*.17});
+}
+
+export function platform(scene,texture,updates){
+  const s=new Shapes(scene),r=random(735);
+  s.tube(metal,0,-1.04,0,layout.plaza,2.02);
+  // 使用高分段圆盘封顶，避免地表物理边界与低边数圆柱外沿错开。
+  const cap=new T.Mesh(new T.CircleGeometry(layout.plaza,144),new T.MeshStandardMaterial({color:0xd2baa0}));
+  cap.rotation.x=-Math.PI/2;scene.add(cap);
+  for(const [d,w,c] of [[4.65,.25,metal],[5,.08,brass],[7.72,1.9,0xbda185],[8.95,.1,metal],[11.75,.14,brass],[12.4,.4,metal],[17,.28,brass],[18,1.2,0xb5a18a],[19,.13,metal],[20,.51,metal]]){
+    annulus(scene,d,w,.012,c);
+  }
+  annulus(scene,layout.ring,layout.ringWidth,0,0xb2906e);
+  for(const k of [-1,1])annulus(scene,layout.ring+k*2.54,.27,.016,metal);
+  for(let i=0;i<120;i++){
+    const a=i*circle/120,x=Math.sin(a),z=Math.cos(a);
+    s.box(i%5?brass:metal,x*5.77,.02,z*5.77,.07,.02,i%5?.33:1.04,[0,a,0]);
+    s.box(0xac8050,x*17.9,.019,z*17.9,.034,.012,7.85,[0,a,0]);
+    s.box(0x6f5645,38*x,.012,38*z,.03,.025,5.5,[0,a,0]);
+    s.box(metal,38*x,-.41,38*z,2.15,.77,5.65,[0,a,0]);
+    // 每隔六十度留出步道，轨道边缘的护栏不横穿桥面。
+    if(i%20>=3&&i%20<=17){
+      const b=a+circle/120;
+      for(const d of [20.29,35.32,40.65]){
+        if(d===40.65&&(i%20<=5||i%20>=15))continue;
+        s.tube(metal,d*x,.49,d*z,.058,1);
+        s.beam(brass,[d*x,1,d*z],[d*Math.sin(b),1,d*Math.cos(b)],.07);
+      }
+    }
+    if(i%20===10){
+      lamp(s,x*40.2,z*40.2,4.3);
+      s.tube(metal,x*38,-9,z*38,.8,17);
+    }
+  }
+  for(const [i,v] of paths.entries()){
+    const p=locations[i],a=-p.angle;
+    const local=(d,u)=>[v.x*d-v.z*u,v.z*d+v.x*u];
+    const bridge=(c,d,u,y,w,h,len,lit=false)=>{
+      const [x,z]=local(d,u);s.box(c,x,y,z,w,h,len,[0,a,0],lit);
+    };
+    bridge(metal,27.5,0,-.53,6.7,.92,16.5);
+    for(let j=0;j<32;j++)bridge(j%2?0xcca177:0xdeac7f,20+j*.5,0,-.041,6.58,.08,.485);
+    // 不同颜色的引导线延伸到对应的站点，不看文字也能找到刚走过的桥。
+    const tint=[0xf38842,0x298478,0xe5ac3c,0x9b4738,0x317b78,0x487fba][i];
+    for(const k of [-1,1]){
+      bridge(tint,27.5,k*2.48,.014,.31,.02,15.03);
+      for(const y of [.4,1.02])bridge(metal,27.86,k*3.2,y,.11,.11,15.8);
+      bridge(light,27.86,k*3.2,1.09,.116,.035,15.78,true);
+      bridge(brass,28,k*2.78,.005,.102,.021,15.25);
+      for(let n=0;n<9;n++)bridge(metal,20+n*1.93,k*3.2,.54,.12,1.09,.12);
+      for(const d of [19.55,27.66,35.4]){
+        const [x,z]=local(d,k*3.24);lamp(s,x,z,3.48);
+      }
+      const [x,z]=local(12.55,4.45*k);lamp(s,x,z,3.7);
+      // 灯柱上的竖旗颜色与桥面一致。向外挑出，不侵占可行走宽度。
+      bridge(brass,19.55,k*3.99,3.13,1.67,.076,.08);
+      bridge(tint,19.55,k*4.03,2.21,1.23,1.78,.066);
+      for(const d of [19.505,19.595]){
+        bridge(cream,d,k*4.03,1.61,1.23,.066,.022);
+        bridge(cream,d,k*4.03,2.37,.51,.51,.025);
+        bridge(tint,d+(d>19.55 ? .023 : -.023),k*4.03,2.37,.29,.29,.027);
+      }
+      // 沿桥布置灯串，灯线跌度在两个支点之间由抛物线给出。
+      let prev;
+      for(let j=0;j<=30;j++){
+        const d=19.55+j*.528, [u,w]=local(d,k*3.24);
+        const h=4.12-.97*Math.sin(j*Math.PI/15)**2;
+        if(prev)s.beam(metal,prev,[u,h,w],.016);
+        if(j%2===0)s.orb(light,u,h-.073,w,.097,.14,.097,true);
+        prev=[u,h,w];
+      }
+    }
+    // 站点的底座低于环廊，交叠的面不共面，避免远处出现闪纹。
+    s.tube(metal,p.x,-.78,p.z,11.85,1.47);
+    s.tube(i%2?0xdcc197:0xd8b991,p.x,-.05,p.z,11.8,.08);
+    s.cone(0x71645d,p.x,-8.2,p.z,11.82,14,[0,0,Math.PI]);
+    s.ring(cream,p.x,.018,p.z,8.61,undefined,false);
+  }
+  gardens.forEach((p,i)=>grove(s,p,r,i));
+  for(const {x,z,radius,height} of steps){
+    s.tube(metal,x,height/2,z,radius,height);
+    s.tube(brass,x,height-.076,z,radius+.018,.08);
+    s.tube(cream,x,height,z,radius,.036);
+    s.ring(brass,x,height+.024,z,.69,undefined,false);
+  }
+  compass(scene,s,texture,updates);s.finish(true);
+  const pos=new Float32Array(360*3);
+  for(let i=0;i<pos.length;i+=3)pos.set([r()*90-45,r()*12,r()*90-45],i);
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
+  scene.add(new T.Points(geo,new T.PointsMaterial({map:texture,size:.21,color:light,transparent:true,depthWrite:false})));
+  updates.push((t,dt)=>{
+    for(let i=0;i<pos.length;i+=3){
+      pos[i]+=Math.sin(i+t)*dt*.41;pos[i+1]-=.35*dt;
+      if(pos[i+1]<0)pos[i+1]+=12;
+    }
+    geo.attributes.position.needsUpdate=true;
+  });
+}

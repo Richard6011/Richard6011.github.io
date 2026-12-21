@@ -1,0 +1,67 @@
+@font-face{font-family:Brush;src:url(./assets/brush.ttf) format("truetype");font-display:swap}
+@font-face{font-family:Sign;src:url(./assets/signature.ttf) format("truetype");font-display:swap}
+:root{color-scheme:dark;--paper:#fffaf0;--accent:#ffda86;--ink:#121e29;--gutter:clamp(32px,6.6vw,150px);--line:rgba(255,255,255,.24);font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif;color:var(--paper);background:#081320}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,h3,p,figure{margin:0}
+body{overflow:hidden}
+button,input{font:inherit;accent-color:var(--accent)}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;padding:0;-webkit-tap-highlight-color:transparent;transition:background-color .22s,transform .22s,color .22s,border-color .22s}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:5px}
+button:active{transform:scale(.96)}
+button:disabled{cursor:progress}
+svg{width:1.22em;height:1.22em;display:block}
+::selection{background:#ffdb8c;color:#172638}
+#stage,.scenery,#viewport,#cover,#hud,.scenery:after,#weather{position:absolute;inset:0;width:100%;height:100%}
+#stage{height:100vh;height:100dvh;isolation:isolate;overflow:hidden}
+.scenery,#weather{pointer-events:none}
+header,.tools,nav,.hero-actions,.eyebrow,footer,.hud-bar{display:flex;align-items:center}
+header{position:absolute;top:0;left:0;width:100%;padding:clamp(16px,3.6vh,44px) 5.1vw 0;justify-content:space-between;z-index:4}
+#brand{position:relative;min-width:94px;justify-content:start;text-shadow:0 2px 15px #0004}
+#brand span{font:54px/.98 Sign,cursive;letter-spacing:-2.4px;transform:rotate(-7deg);margin-left:4px}
+#brand svg{position:absolute;top:40%;width:112px;left:-6px;height:auto;color:var(--accent)}
+nav{gap:clamp(34px,3.5vw,70px);position:absolute;left:50%;transform:translateX(-50%)}
+nav button{font-size:clamp(14px,1.05vw,18px);font-weight:600;letter-spacing:.1em;position:relative;padding:12px 0;text-shadow:0 1px 8px #0006}
+nav button:after{content:"";position:absolute;left:50%;bottom:0;width:18px;height:2px;border-radius:2px;background:var(--accent);transform:translateX(-50%) scaleX(0);transition:transform .22s}
+nav button.active:after,nav button:hover:after{transform:translateX(-50%)}
+nav button.active,nav button:hover{color:var(--accent)}
+.tools{gap:12px}
+.round,.glass,.secondary{border:1px solid #fff5;background:#0a17283d;backdrop-filter:blur(14px);border-radius:100px}
+.round{width:43px;height:43px;flex:none}
+.round svg{width:19px;height:19px}
+.round:hover,.glass:hover,.secondary:hover{background:#29415599;border-color:#fff9}
+#audio{gap:2.4px}
+#audio i{width:2px;height:5px;border-radius:3px;background:currentColor}
+#audio i:nth-child(2){height:13px;animation-delay:-.2s}
+#audio i:nth-child(3){height:18px;animation-delay:-.55s}
+#audio i:nth-child(4){height:10px;animation-delay:-.36s}
+#audio[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#audio[aria-pressed=true] i{animation-name:wave;animation-duration:.72s;animation-iteration-count:infinite;animation-direction:alternate}
+@keyframes wave{to{height:3px}}
+#menu{display:none}
+#cover{touch-action:pan-y}
+.hero{position:absolute;left:var(--gutter);top:48%;transform:translateY(-48%);text-shadow:0 2px 21px #06131e66}
+.eyebrow{gap:14px;color:var(--accent);font:600 clamp(12px,.97vw,16px)/1.4 "Bahnschrift","Arial",sans-serif;letter-spacing:.235em}
+.eyebrow b{width:36px;height:1px;background:currentColor;opacity:.88}
+.eyebrow svg{width:24px;height:24px;stroke-width:1.6}
+h1{font:normal clamp(86px,min(9.3vw,17vh),186px)/1.15 Brush,"STKaiti",serif;letter-spacing:-.045em;margin:clamp(12px,2vh,28px) 0 clamp(15px,2.5vh,28px) -.04em;transform:rotate(-3deg);transform-origin:left center;color:#fffbee;text-shadow:0 4px 30px #081a2869}
+.hero p{font-size:clamp(15px,1.22vw,21px);letter-spacing:.035em;line-height:1.94;color:#fffffff0;font-weight:500}
+.hero p strong{color:var(--accent);font-size:1.12em;font-family:Arial,sans-serif}
+.hero-actions{gap:18px;margin-top:clamp(26px,4.5vh,56px)}
+.primary,.secondary{height:clamp(54px,4.45vw,70px);border-radius:999px;padding:0 clamp(21px,1.95vw,40px);gap:12px;font-size:clamp(16px,1.2vw,20px);font-weight:650;letter-spacing:.045em}
+.primary{background:var(--accent);color:#101c28;box-shadow:0 6px 35px #131a2025}
+.primary:hover{transform:translateY(-3px);background:var(--paper)}
+.primary [data-icon=arrow]{margin-left:11px;transition:transform .25s}
+.primary:hover [data-icon=arrow]{transform:translateX(5px)}
+.primary [data-icon=gamepad]{font-size:1.17em}
+.secondary{background:#0b1a2a52;font-weight:500}
+footer{position:absolute;bottom:clamp(34px,6.6vh,84px);left:var(--gutter);right:5.2vw;justify-content:space-between;gap:24px;align-items:flex-end}
+kbd{border:1px solid #fff6;border-bottom-width:2px;border-radius:5px;background:#0d19295e;font:600 12px/1.2 Consolas,monospace;letter-spacing:.06em;padding:4px 7px;color:var(--paper)}
+.ticket{display:flex;background:#07172a91;backdrop-filter:blur(14px);border:1px solid #fff6;gap:16px;border-radius:15px;padding:13px 19px;color:#fff8e2}
+.ticket:hover{background:#0a1a30c7;border-color:var(--accent)}
+.ticket [data-icon=map]{color:var(--accent);font-size:23px}
+.ticket small{display:block;margin-top:4px;font:10px Bahnschrift,Arial,sans-serif;color:var(--accent);letter-spacing:.19em}
+.ticket span:nth-child(2){text-align:left;font-weight:bold;letter-spacing:.12em}
+.ticket [data-icon=arrow]{padding:7px 0 7px 16px;border-left:1px dashed #fff7}
+@keyframes reveal{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}
+#notice{position:absolute;top:17%;left:50%;translate:-50% 0;z-index:10;padding:13px 22px;max-width:90vw;border:1px solid var(--line);border-radius:18px;background:#091627ec;font-size:14px;text-align:center}

@@ -1,0 +1,83 @@
+import * as T from 'three';
+import {stations,hub} from '../data.js';
+import {radar} from './radar.js';
+
+// 地图与三维世界共享站点数据。鸟瞰中的标签用来前往该站，步行时则打开附近的展品。
+export function worldHUD(markers,camera,open,travel){
+  const $=sel=>document.querySelector(sel);
+  const name=$('#location-name'),use=$('#use'),hud=$('#hud'),hint=$('#hint'),walkHint=hint.textContent;
+  const flyLabel=$('#fly span:last-of-type');
+  const forward=new T.Vector3();
+  const drawRadar=radar();
+  let target=null,flying=false;
+  const read=p=>open(p===hub?'map':p.id);
+  const labels=stations.map((p,i)=>{
+    const button=document.createElement('button'),label=document.createElement('span');
+    label.textContent=(i?i+'　':'')+p.site;button.append(label);
+    button.onclick=()=>flying?travel(p.id):read(p);
+    markers.append(button);
+    return {p,button,point:new T.Vector3(),dist:0};
+  });
+  function interact(){
+    if(target){read(target);return true}
+    return false;
+  }
+  use.onclick=interact;
+  function mouseMode(locked){
+    // 在拒绝锁定的内嵌窗口中，提示单击只用来重试锁定；普通移动鼠标仍能转头。
+    if(!flying)hint.textContent=walkHint.replace('鼠标转向',locked?'鼠标转向 · Esc 释放':'移动鼠标转向 · 单击锁定');
+  }
+  function flight(next){
+    flying=next;hud.classList.toggle('flying',next);
+    flyLabel.textContent=next?'落地':'鸟瞰';
+    hint.textContent=next?'点选站名直接到达　·　按 F 回到原地':walkHint;
+    use.hidden=true;target=null;
+  }
+  function pick(x,y){
+    // 未锁定时可以点击屏幕上的实物。只检测七个展台，避免对整座广场逐面求交。
+    const ray=new T.Raycaster();
+    ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
+    const point=new T.Vector3();
+    for(const {p,dist} of labels){
+      if(dist>10)continue;
+      const box=new T.Box3().setFromCenterAndSize(new T.Vector3(p.x,p.height*.5,p.z),new T.Vector3(3.55,p.height,3.55));
+      if(ray.ray.intersectBox(box,point)){read(p);return true}
+    }
+    return false;
+  }
+  // 先算投影和距离，近站优先。隐藏与更近标签重叠的远站，不能让被挡住的标签抢走互动。
+  function update(w,h){
+    camera.getWorldDirection(forward);forward.y=0;forward.normalize();
+    if(!flying)drawRadar(camera.position,forward);
+    const boxes=[],pos=camera.position,small=w<720;
+    let next=null;
+    for(const entry of labels){
+      const {p,point}=entry;
+      entry.dist=Math.hypot(p.x-pos.x,p.z-pos.z);
+      point.set(p.x,flying?1:p.height,p.z).project(camera);
+    }
+    labels.sort((a,b)=>a.dist-b.dist);
+    for(const {p,point,button,dist} of labels){
+      const dot=((p.x-pos.x)*forward.x+(p.z-pos.z)*forward.z)/Math.max(dist,.01);
+      if(!flying&&!next&&dist<(p===hub?6.5:9.6)&&dot>.45)next=p;
+      const x=w*(1+point.x)/2,y=h*(1-point.y)/2;
+      const visible=Math.abs(point.z)<1&&x>(small?39:57)&&x<w-(small?39:57)&&y>(flying?45:small?99:128)&&y<h-35
+        &&(flying||(!boxes.some(b=>Math.abs(b.x-x)<124&&Math.abs(b.y-y)<58)&&dist<73));
+      if(button.hidden===visible)button.hidden=!visible;
+      if(!visible)continue;
+      boxes.push({x,y});
+      button.classList.toggle('near',p===next);
+      const css=`translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,${flying?'-50%':'-100%'})`;
+      if(button.style.transform!==css)button.style.transform=css;
+    }
+    if(next!==target){
+      target=next;use.hidden=!next;
+      if(next)use.textContent=(matchMedia('(pointer:coarse)').matches?'':'E　')+(next===hub?'打开导览':next.short?'体验'+next.short:'进入'+next.site);
+    }
+    const nearest=labels[0];
+    const zone=flying?'云海全景':nearest.dist<12?nearest.p.site:
+      Math.hypot(pos.x,pos.z)<20.6?hub.site:Math.hypot(pos.x,pos.z)>35?'环形步道':'云间长桥';
+    if(name.textContent!==zone)name.textContent=zone;
+  }
+  return {update,interact,flight,pick,mouseMode};
+}

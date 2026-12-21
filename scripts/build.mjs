@@ -1,0 +1,45 @@
+import { build, context } from 'esbuild';
+import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+
+// 只把展示目录打包，原始日志、证书、模型和目录外资料永远不进入产物。
+// 使用传统脚本：双击 dist/index.html 时无需服务器，也不会受 file:// 模块跨域限制。
+// 每次发布都使用全新目录，避免旧的本地产物、临时文件或已停用素材被一并推送。
+const publish=process.argv.includes('--pages');
+if(publish)await mkdir('.cache',{recursive:true});
+const outdir=publish?await mkdtemp('.cache/pages-'):'dist';
+await mkdir(outdir, { recursive: true });
+// 旧版静态封面只留作素材存档。实时列车与天空通过脚本绘制，打包时跳过这张大图。
+await cp('public', outdir, { recursive: true, filter: path => !path.endsWith('sky.webp') });
+const options = {
+  entryPoints: { app: 'src/main.js', world: 'src/world/index.js' },
+  outdir, bundle: true, format: 'iife', target: 'es2020',
+  minify: true, legalComments: 'eof', logLevel: 'info',
+  // 字体和项目实拍图已由 public 复制，保留相对于 dist/app.css 的地址。
+  external: ['./assets/*']
+};
+if (process.argv.includes('--serve')) {
+  const engine = await context(options);
+  await engine.watch();
+  const { port } = await engine.serve({ servedir: 'dist', host: '127.0.0.1', port: 4173 });
+  console.log(`Levi / http://127.0.0.1:${port}`);
+} else if (publish) {
+  try {
+    await build(options);
+    const { default: pages } = await import('gh-pages');
+    const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
+    // 发布工具会在独立目录中提交，显式传入当前仓库的身份，避免误用系统全局邮箱。
+    // gh-pages 通过回调返回推送错误，转成 Promise 后才能阻止失败时误报成功。
+    await promisify(pages.publish)(outdir, {
+      branch: 'gh-pages',
+      nojekyll: true,
+      user: { name: git('config','user.name'), email: git('config','user.email') },
+      message: '发布云海列车 · ' + git('rev-parse','--short','HEAD')
+    });
+    console.log('已推送到 gh-pages，等待 GitHub Pages 完成部署。');
+  } finally {
+    // 仅清理此次 mkdtemp 单独创建的发布目录，保留用户正在预览的 dist。
+    await rm(outdir,{recursive:true,force:true});
+  }
+} else await build(options);
