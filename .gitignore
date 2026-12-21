@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+.cache/
+tmp/
+
+# 本地规划含绝对路径，旧版插画和离线包不参与线上构建。
+/搭建计划.md
+/docs/视觉素材.md
+/docs/city.webp
+/public/assets/sky.webp
+/*.zip
+.env
+.env.*
