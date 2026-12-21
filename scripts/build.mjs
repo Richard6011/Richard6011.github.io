@@ -1,7 +1,6 @@
 import { build, context } from 'esbuild';
 import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
 
 // 只把展示目录打包，原始日志、证书、模型和目录外资料永远不进入产物。
 // 使用传统脚本：双击 dist/index.html 时无需服务器，也不会受 file:// 模块跨域限制。
@@ -30,12 +29,16 @@ if (process.argv.includes('--serve')) {
     const { default: pages } = await import('gh-pages');
     const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
     // 发布工具会在独立目录中提交，显式传入当前仓库的身份，避免误用系统全局邮箱。
-    // gh-pages 通过回调返回推送错误，转成 Promise 后才能阻止失败时误报成功。
-    await promisify(pages.publish)(outdir, {
+    const config = {
       branch: 'gh-pages',
       nojekyll: true,
       user: { name: git('config','user.name'), email: git('config','user.email') },
       message: '发布云海列车 · ' + git('rev-parse','--short','HEAD')
+    };
+    // gh-pages 的返回值只覆盖部分错误。以完成回调为准，同时捕获初始化时的异常。
+    await new Promise((resolve,reject) => {
+      const job = pages.publish(outdir, config, error => error ? reject(error) : resolve());
+      job?.catch(reject);
     });
     console.log('已推送到 gh-pages，等待 GitHub Pages 完成部署。');
   } finally {
