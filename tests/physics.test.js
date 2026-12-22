@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {stations,locations,hub} from '../src/data.js';
+import {locations,hub} from '../src/data.js';
 import {spawn,motion,layout,steps,advance,queueJump,floorAt,lookAngle} from '../src/world/physics.js';
 
 // 同一条走法覆盖不同帧率，防止换成高刷显示器后移动变快、碰撞穿透或起跳高度变化。
@@ -28,7 +28,7 @@ test('从首页出生点按住 W 可以直达 AIC 互动范围',()=>{
   }
 });
 test('六座桥和外环连续，传送位置朝向各自展台',()=>{
-  for(const site of stations){
+  for(const site of [hub,...locations]){
     const p=spawn(site);
     assert.equal(floorAt(p.x,p.z),0);
     if(site===hub)continue;

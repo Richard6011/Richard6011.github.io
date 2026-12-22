@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1724">
   <title>Levi · 云海列车</title>
   <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
-  <link rel="preload" href="./world.js" as="script">
+  <link id="world-preload" rel="preload" href="./world.js" as="script">
   <link rel="stylesheet" href="./app.css">
   <script defer src="./app.js"></script>
 </head>
@@ -28,11 +28,12 @@
       <nav aria-label="主导航">
         <button class="active" data-action="home">首页</button>
         <button data-action="projects">项目体验</button>
+        <button data-action="gallery">摄影馆</button>
         <button data-action="awards">荣誉</button>
         <button data-action="about">关于我</button>
       </nav>
       <div class="tools">
-        <button id="audio" class="round" aria-label="打开环境音" title="打开环境音" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i></button>
+        <button id="audio" class="round" aria-label="关闭环境音" title="关闭环境音" aria-pressed="true"><i></i><i></i><i></i><i></i><i></i></button>
         <button id="fullscreen" class="round" data-icon="expand" aria-label="全屏浏览" title="全屏浏览"></button>
         <button id="menu" class="round" data-icon="menu" aria-label="打开菜单" aria-expanded="false"></button>
       </div>

@@ -1,43 +1,10 @@
 import * as T from 'three';
-import { Shapes,glow } from './shapes.js';
+import {rover,scout} from '../missions/vehicles.js';
+import {buildCar} from '../missions/ball-car.js';
+import { Shapes } from './shapes.js';
 import { places } from '../data.js';
 import {rail,carriage} from './transit.js';
 const steel=0x223346, ivory=0xfff3cd, orange=0xf86828, glass=0x0b2232;
-const side=[0,0,Math.PI/2];
-
-function rover(root,texture,small=false) {
-  const s=new Shapes(root);
-  const trim=small?0x20c5c3:orange;
-  s.soft(steel,0,.48,0,1.38,.43,1.83);
-  s.soft(ivory,0,.91,0,1.4,.81,1.73);
-  s.soft(trim,0,.73,0,1.445,.24,1.76);
-  s.soft(glass,0,1.07,.787,1.23,.66,.26,[-.13,0,0]);
-  for(const x of [-1,1]){
-    s.orb(0x76ffff,x*.24,1.09,.928,.055,.11,.032,true);
-    s.tube(steel,x*.46,.544,.89,.15,.1,[Math.PI/2,0,0]);
-    s.orb(0xffea9b,x*.46,.544,.952,.115,.115,.04,true);
-    glow(s.node,texture,0xffad54,x*.46,.544,1.0,.79);
-    s.soft(trim,x*.71,1.16,-.26,.04,.13,1.02);
-    for(let i=0;i<4;i++)s.box(steel,x*.715,.93,-.61+i*.115,.04,.1,.06);
-    for(const z of [-.68,0,.68]){
-      s.tube(0x17212b,.757*x,.34,z,.305,.315,side);
-      s.tube(0x4e6472,.923*x,.34,z,.22,.04,side);
-      s.tube(trim,.95*x,.34,z,.15,.041,side);
-      s.tube(steel,.975*x,.34,z,.073,.05,side);
-      for(let i=0;i<12;i++){
-        const a=i*Math.PI/6;
-        s.box(0x273240,.76*x,.34+Math.cos(a)*.307,z+Math.sin(a)*.307,.32,.058,.078,[a,0,0]);
-      }
-    }
-  }
-  s.tube(steel,0,1.345,-.08,.315,.125);
-  s.tube(0x39f2f9,0,1.432,-.08,.255,.051,null,true);
-  s.tube(steel,0,1.535,-.08,.253,.153);
-  s.tube(trim,0,1.62,-.08,.251,.037);
-  s.beam(steel,[.45,1.24,-.6],[.45,1.91,-.78],.018);
-  s.orb(0xff7254,.45,1.91,-.78,.046,.046,.046,true);
-  return s.finish();
-}
 function skeleton(root){
   const s=new Shapes(root),cyan=0x89f5fa;
   const connect=(a,b)=>{s.beam(ivory,a,b,.048);s.orb(cyan,...b,.082,.082,.082,true)};
@@ -52,21 +19,23 @@ function skeleton(root){
   s.ring(0x94efff,0,1.12,-.42,1.24,[0,0,0]);
   return s.finish();
 }
-function balance(root,updates) {
-  const s=new Shapes(root);
-  s.soft(steel,0,.12,0,2.5,.23,.87);
-  s.tube(ivory,0,.59,0,.115,.95);
-  s.tube(orange,0,1,0,.16,.5,[Math.PI/2,0,0]);
-  s.finish();
-  const arm=new Shapes(root);
-  arm.soft(ivory,0,0,0,2.9,.16,.41);
-  for(let i=-13;i<=13;i++)arm.box(steel,i*.1,0,.21,.015,i%5?.067:.14,.025);
-  const beam=arm.finish();beam.position.y=1.04;
-  const ball=new Shapes(beam);
-  ball.orb(0xff8621,0,.25,0,.17,.17,.17);
-  const marble=ball.finish();
-  // 仅作地标动效：滚动加速度与梁倾角方向相反，不用作项目实测曲线。
-  updates.push(t=>{beam.rotation.z=.13*Math.sin(1.45*t);marble.position.x=.8*Math.sin(1.45*t)});
+// 漫游展台与赛场共用实物模型。只在广场放大比例，网页内的车道尺寸和动力学不受影响。
+function exhibitCar(parent,id,updates){
+  if(id==='ball'){
+    const model=buildCar(parent);
+    model.node.scale.setScalar(8.7);
+    updates.push(t=>{
+      model.tilt(.084*Math.sin(t*1.5));
+      model.ball.position.set(.125+.092*Math.sin(t*1.5),.0076,0);
+    });
+    return model.node;
+  }
+  if(id==='robo'){
+    const {car,head}=scout(parent);car.scale.setScalar(15.1);
+    updates.push(t=>head.rotation.y=1.57+1.57*Math.sin(t*.75));
+    return car;
+  }
+  const car=rover(parent);car.scale.setScalar(8.1);return car;
 }
 
 export function exhibits(scene,texture,updates){
@@ -90,14 +59,7 @@ export function exhibits(scene,texture,updates){
     const group=new T.Group();scene.add(group);group.position.set(x,.2,z);group.rotation.y=-p.angle;
     groundShade(scene,x-.28,.025,z+.25,7.5,6.35,.91);
     groundShade(group,0,.014,0,3.7,3.5,.95);
-    let model;
-    if(p.id==='ball')balance(group,updates);
-    else if(p.id==='ws63')model=skeleton(group);
-    else {
-      model=rover(group,texture,p.id==='robo');
-      for(const k of [-1,1])groundShade(model,.755*k,.02,0,1.22,3.0,.93);
-      model.scale.setScalar(p.id==='aic'?1.29:1.19);
-    }
+    const model=p.id==='ws63'?skeleton(group):exhibitCar(group,p.id,updates);
     if(p.id==='ws63')model.scale.setScalar(1.29);
     if(model)updates.push(t=>model.rotation.y=(p.id==='aic'?-.46:.12)+.29*Math.sin(t*.7));
   }

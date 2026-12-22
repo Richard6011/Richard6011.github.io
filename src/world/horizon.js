@@ -5,10 +5,12 @@ import { Shapes,random } from './shapes.js';
 // 只计算四个频段的噪声表现远云，避免移动端承担逐像素体积光照。
 export function horizon(scene,updates) {
   const dome=new T.Mesh(new T.SphereGeometry(200,40,24),new T.ShaderMaterial({
-    uniforms:{time:{value:0}},side:T.BackSide,depthWrite:false,
+    uniforms:{time:{value:0},period:{value:0},topColor:{value:new T.Color()},edge:{value:new T.Color()},
+      cloudTop:{value:new T.Color()},cloudBase:{value:new T.Color()}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
       void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`varying vec3 dir;uniform float time;
+    fragmentShader:`varying vec3 dir;uniform float time,period;
+      uniform vec3 topColor,edge,cloudTop,cloudBase;
       float hash(vec2 p){
         vec3 p3=fract(vec3(p.xyx)*.1031);
         p3+=dot(p3,p3.yzx+33.33);
@@ -21,24 +23,41 @@ export function horizon(scene,updates) {
       void main(){
         vec3 d=normalize(dir);
         float h=clamp(d.y,0.,1.);
-        vec3 horizon=vec3(.97,.88,.733);
-        vec3 zenith=vec3(.067,.478,.817);
-        vec3 sky=mix(horizon,zenith,smoothstep(.01,.46,h));
+        vec3 sky=mix(edge,topColor,smoothstep(.01,.54,h));
+        if(period>1.5){
+          // 八面体上半球投影，星点随方向固定，避免镜头环绕时经度接缝闪烁。
+          vec2 p=190.*d.xz/(abs(d.x)+h+abs(d.z));
+          vec2 cell=floor(p);
+          float seed=hash(cell);
+          float r=length(fract(p)-.5);
+          float star=(1.-smoothstep(.03,.21,r))*(.8+.2*sin(time*2.+seed*2000.));
+          sky+=vec3(.85,.94,1.)*star*step(.963,seed)*smoothstep(.02,.21,h);
+        }
         vec2 uv=d.xz/(abs(d.y)+.15)*1.28+vec2(time*.009,0.);
         float f=.55*noise(uv)+.26*noise(uv*2.13)+.13*noise(uv*4.7)+.06*noise(uv*9.8);
         float clouds=smoothstep(.545,.69,f);
-        vec3 cloud=mix(vec3(1.,.902,.81),vec3(.94,.98,1.),h);
-        if(d.y<.01)cloud=mix(vec3(.58,.69,.86),vec3(1.,.88,.82),f);
-        sky=mix(sky,cloud,max(clouds,1.-smoothstep(-.2,.06,d.y)));
-        vec3 sun=normalize(vec3(.44,.305,-1.));
+        vec3 cloud=mix(cloudBase,cloudTop,smoothstep(0.,.54,h));
+        if(d.y<.01)cloud=mix(cloudBase,cloudTop,f);
+        sky=mix(sky,cloud,max(clouds*(period>1.5?.62:1.),1.-smoothstep(-.2,.06,d.y)));
+        vec3 sun=normalize(vec3(.16,period<.5?.33:period<1.5?.175:.39,-1.));
         float radius=distance(d,sun);
-        sky+=vec3(1.,.67,.26)*(.53*exp(-radius*6.)+.33*exp(-radius*18.));
-        sky=mix(sky,vec3(1.,.99,.88),1.-smoothstep(.054,.056,radius));
+        vec3 halo=period>1.5?vec3(.24,.63,1.):vec3(1.,.63,.24);
+        sky+=halo*(.4*exp(-radius*6.)+.4*exp(-radius*18.));
+        float disk=1.-smoothstep(.059,.061,radius);
+        sky=mix(sky,period>1.5?vec3(.87,1.,1.):vec3(1.,.99,.84),disk);
         gl_FragColor=vec4(sky,1.);
       }`
   }));
   scene.add(dome);dome.renderOrder=-3;
   updates.push((t,dt,camera)=>{dome.position.copy(camera.position);dome.material.uniforms.time.value=t});
+  return (i,p)=>{
+    // 本着色器直接输出显示颜色，调色板按 sRGB 读取，和首页画布保持一致。
+    const u=dome.material.uniforms;
+    u.period.value=i;
+    for(const [key,hex] of Object.entries({edge:p.sky[2],topColor:p.sky[i===0?1:0],cloudTop:p.cloud[0],cloudBase:p.cloud[i?2:1]})){
+      u[key].value.set(hex).convertLinearToSRGB();
+    }
+  };
 }
 
 function mill(scene,x,y,z,size,updates){

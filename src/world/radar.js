@@ -1,9 +1,9 @@
-import {locations} from '../data.js';
+import {locations,stops} from '../data.js';
 
 // 小地图固定朝北，用方位三角表示当前视线。所有距离与步行世界共用同一投影。
 export function radar(){
   const el=document.querySelector('#radar'),c=el.getContext('2d');
-  const inks=['#ff9855','#4adbb1','#ffd065','#ef8f94','#88e3ae','#8fbaff'];
+  const inks=['#ff9855','#4adbb1','#ffd065','#ef8f94','#88e3ae','#8fbaff','#ffc9eb'];
   const dot=(x,y,r,color,fill=true)=>{
     c.beginPath();c.arc(x,y,r,0,Math.PI*2);
     if(fill){c.fillStyle=color;c.fill()}else{c.strokeStyle=color;c.stroke()}
@@ -17,7 +17,7 @@ export function radar(){
       c.beginPath();c.moveTo(0,0);c.lineTo(k*x,k*z);c.stroke();
     }
     dot(0,0,42,'#385566');dot(0,0,21,'#18344e');
-    locations.forEach(({x,z},i)=>{
+    stops.forEach(({x,z},i)=>{
       dot(k*x,k*z,19,inks[i]);c.fillStyle='#142635';c.textAlign='center';c.font='bold 21px Arial';
       c.fillText(i+1,k*x,k*z+8);
     });

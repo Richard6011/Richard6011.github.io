@@ -35,9 +35,19 @@ function skeleton(scene){
   const segments=bones.map(()=>{
     const m=new T.Mesh(cylinder,new T.MeshStandardMaterial({color:0xb5cfe2}));scene.add(m);return m;
   });
-  const devices=probes.map(()=>{
-    const sensor=new T.Mesh(new T.BoxGeometry(.105,.055,.102),new T.MeshBasicMaterial({color:0x2df4ea}));
-    scene.add(sensor);return sensor;
+  // 胸部参考和四肢八路 IMU。按佩戴照片增加环形绑带、板座、芯片和状态灯。
+  const devices=probes.map((bone,i)=>{
+    const s=new Shapes(scene);
+    const radius=bone<3?.102:bone===10||bone===13?.069:.045;
+    const z=-radius-.009;
+    s.tube(0x10202f,0,0,0,radius*1.08,.042);
+    s.soft(0x142539,0,0,z,.079,.064,.024);
+    s.box(0x12827e,0,0,z-.014,.067,.05,.004);
+    s.box(0x152131,0,0,z-.019,.027,.028,.008);
+    for(const k of [-1,1])for(let n=-2;n<=2;n++)s.box(0xfbbf5b,.026*k,n*.009,z-.018,.007,.004,.003);
+    const led=new T.Mesh(new T.BoxGeometry(.056,.009,.004),new T.MeshBasicMaterial());
+    led.position.set(0,.024,z-.018);s.node.add(led);
+    const device=s.finish();device.userData={led,index:i};return device;
   });
   const head=new T.Mesh(sphere,new T.MeshStandardMaterial({color:0xd8e6f7}));
   head.scale.set(.112,.138,.11);scene.add(head);
@@ -55,8 +65,13 @@ function skeleton(scene){
       m.material.color.setHex(i===probes[probe]?0xffac35:0xbacee1);
       const index=probes.indexOf(i);
       if(index>=0){
-        const device=devices[index];device.position.copy(m.position);device.quaternion.copy(m.quaternion);
-        device.scale.set(r/.041,.7,r/.041);device.material.color.setHex(index===probe?0xff822d:0x21e2ee);
+        const device=devices[index];device.position.copy(m.position);
+        // 只有骨点位置，没有绕骨轴的扭转实录。以朝前方向为绑带参考，避免垂直向下时四元数翻面。
+        const lateral=new T.Vector3().crossVectors(vector,new T.Vector3(0,0,1));
+        if(lateral.lengthSq()<1e-6)lateral.set(1,0,0);
+        lateral.normalize();
+        device.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(lateral,vector,new T.Vector3().crossVectors(lateral,vector)));
+        device.userData.led.material.color.setHex(index===probe?0xff822d:0x21e2ee);
       }
     });
     const count=Math.min(50,frame+1),end=bones[probes[probe]][1];
@@ -77,8 +92,9 @@ export function capture(ui){
     <div class="row"><b>选择身体部位</b><span>点击发光节点</span></div>
     ${choices('joint',names)}
     <strong class="segment"></strong><canvas class="pose-chart" width="600" height="198" aria-label="所选骨段与竖直方向的夹角变化"></canvas>
-    <p>九路姿态经网关汇入骨架。黄线跟随所选骨段末端，曲线是这一段与竖直向上方向的夹角。</p>
-    <p>按实录 BVH 关节坐标重建，头部为示意。发光块表示对应骨段。</p>`;
+    <div class="telemetry"><strong class="motion-rate"></strong><p class="channel"></p></div>
+    <p>从实录 BVH 读取骨段两端坐标。曲线为骨段与竖直向上的夹角，黄线为末端近 50 帧轨迹。相邻帧的骨段方向夹角乘以 60 得到方向变化率，不含绕自身轴线的扭转。</p>
+    <p>四肢各由一块 WS63 通过 CD4053 分时读取两颗 BNO085，加上胸部参考共九路。头部、绑带朝向和板座为示意。</p>`;
   $('.local-controls').innerHTML='<button class="prev">上一帧</button><button class="next">下一帧</button><button class="speed">1×</button>';
   const c=$('.pose-chart').getContext('2d'),slider=$('[data-input="frame"]');
   const angles=probes.map(i=>Array.from({length:clip.frames},(_,f)=>{
@@ -97,9 +113,9 @@ export function capture(ui){
   return {
     auto:true,reset:()=>seek(0),startLabel:'播放',
     pick(ray){
-      const hit=ray.intersectObjects([...devices,...segments],false)[0]?.object;
+      const hit=ray.intersectObjects([...devices,...segments],true)[0]?.object;
       if(!hit)return;
-      const i=devices.includes(hit)?devices.indexOf(hit):probes.indexOf(segments.indexOf(hit));
+      const i=hit.parent.userData.index??probes.indexOf(segments.indexOf(hit));
       if(i>=0)choose(i);
     },
     update(dt){
@@ -109,6 +125,11 @@ export function capture(ui){
       const f=Math.floor(cursor),data=angles[probe];
       pose(f,probe);slider.value=f+1;
       setText($('[data-value="frame"]'),(f+1)+' / '+clip.frames);
+      const [a,b]=bones[probes[probe]],prev=Math.max(0,f-1);
+      const rate=read(f,b).sub(read(f,a)).angleTo(read(prev,b).sub(read(prev,a)))*180/Math.PI/clip.seconds;
+      const tipSpeed=read(f,b).distanceTo(read(prev,b))/clip.seconds;
+      setText($('.motion-rate'),f?'方向变化 '+rate.toFixed(1)+' °/s　末端 '+tipSpeed.toFixed(2)+' m/s':'首帧 · 等待下一帧');
+      setText($('.channel'),probe===0?'胸部参考 · 单路姿态':names[probe].slice(0,1)+(probe<=4?'臂':'腿')+'节点 · '+(probe%2?'近端':'远端')+'传感器');
       setText($('.segment'),names[probe]+'　'+data[f].toFixed(1)+'°');
       setText($('.scene-tag'),'BVH　/　'+(f*clip.seconds).toFixed(2)+' s');
       setText($('.hud-note'),names[probe]+'　·　拖动旋转观察');

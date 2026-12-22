@@ -2,6 +2,7 @@ import './styles/home.css';
 import './styles/scene.css';
 import './styles/panels.css';
 import './styles/mission.css';
+import './styles/gallery.css';
 import {icon,drawIcons} from './icons.js';
 import {soundscape} from './media.js';
 import {places} from './data.js';
@@ -11,7 +12,7 @@ import {paintSky,panoramas} from './cover/sky.js';
 const $=selector=>document.querySelector(selector);
 const viewport=$('#viewport'), stage=$('#mission');
 drawIcons();
-soundscape($('#audio'));
+const waterSound=soundscape($('#audio'));
 let engine,world,express,mission,noticeTimer,sky=0;
 const walking=()=>!viewport.hidden;
 const panels=createPanels({
@@ -41,7 +42,8 @@ function announce(text,delay=3200){
 // 保留传统脚本入口，让解压后直接用 file:// 打开也能体验三维项目。
 const ready=new Promise(resolve=>{
   const script=document.createElement('script');
-  script.src='./world.js';
+  // 与预加载共用带版本的地址，避免新版主页配到上一次发布的三维场景。
+  script.src=$('#world-preload').href;
   script.onload=()=>{
     try{engine=window.createEngine();express=engine.cover();express.setSky(sky);sync()}
     catch(error){console.warn('三维预览不可用',error)}
@@ -58,6 +60,7 @@ function changeSky(step=0){
   document.documentElement.dataset.scene=['sky','sunset','night'][sky];
   paintSky($('#weather'),sky);
   express?.setSky(sky);
+  world?.setSky(sky);
 }
 changeSky();
 window.addEventListener('resize',()=>changeSky());
@@ -80,12 +83,14 @@ async function project(id='aic'){
 }
 async function enter(id='hub',ride=false){
   if(!engine){announce('正在准备列车…',0);await ready}
+  if(!engine&&id==='gallery'){announce('');return panels.open('gallery')}
   if(!engine)return announce('请开启 WebGL 2 体验漫游。项目档案仍可直接打开。',5500);
   try{
-    if(!world)world=engine.map(viewport,$('#markers'),name=>{
+    if(!world)world=engine.map(viewport,$('#markers'),(name,photo)=>{
       if(places.some(p=>p.id===name))project(name);
-      else panels.open(name);
-    });
+      else panels.open(name,photo);
+    },waterSound);
+    world.setSky(sky);
     viewport.hidden=false;
     world.visit(id);sync(!ride);
     if(ride)world.toggleRide();
@@ -126,6 +131,8 @@ $('#ride').onclick=()=>world.toggleRide();
 document.addEventListener('visibilitychange',()=>sync());
 document.addEventListener('keydown',e=>{
   if(panels.isOpen()||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.code==='KeyN'&&walking()&&!mission){changeSky(1);announce(panoramas[sky].name,1400);return}
+  if(e.code==='KeyU'){$('#audio').click();announce($('#audio').ariaPressed==='true'?'环境音已开启':'环境音已关闭',1400);return}
   if(mission){
     if(e.key==='Escape'){if(!mission.escape())closeProject()}else mission.key(e);
     return;
@@ -153,3 +160,4 @@ document.addEventListener('fullscreenchange',()=>{
 sync();
 const initial=places.find(p=>location.hash==='#'+p.id);
 if(initial)project(initial.id);
+else if(location.hash==='#gallery')panels.open('gallery');

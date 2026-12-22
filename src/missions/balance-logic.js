@@ -22,9 +22,30 @@ export function trackAt(distance){
 export const requirements=[
   ['静止折返',5,0],['A → B',8,1.5],['整圈居中',30,lap],['指定位置',30,lap],['单圈停车',20,lap]
 ];
+// 参考 vision.py 的五帧速度估计与 α-β 跟踪。输入仅为模拟相机的球心测量，控制器不直接读取物理真值。
+export function trackBall(filter,x,t,delay){
+  const window=filter.samples;
+  window.push({x,t});if(window.length>5)window.shift();
+  const dt=t-filter.last;
+  if(window.length>1&&dt>0){
+    const raw=(x-window[0].x)/(t-window[0].t);
+    filter.v+=.25*(raw-filter.v);
+    const prior=filter.x+filter.v*dt;
+    filter.residual=x-prior;
+    filter.x=prior+.65*filter.residual;
+    filter.v+=.12*filter.residual/dt;
+  }else filter.x=x;
+  filter.last=t;
+  // 延迟外推最多 80 ms，长延迟时不让单次异常速度把预测点推离凹槽。
+  filter.predicted=clamp(filter.x+filter.v*Math.min(.08,delay),-12.5,12.5);
+}
+export function axisDistance(x,y){
+  return Math.abs(3*(x-98)+539*(y-260))/Math.hypot(539,3);
+}
 export function newBall(mode=0,target=-5,brakeCm=8){
   const x=mode===3?target:0;
-  return {mode,x,v:0,goal:mode===0?5:x,angle:0,t:0,d:0,brakeCm,stopped:false,peak:0,hold:0,done:false,passed:false,history:[],confirmed:false};
+  const filter={x,v:0,last:0,samples:[],predicted:x,residual:0};
+  return {filter,pending:[],nextSample:0,command:0,mode,x,v:0,goal:mode===0?5:x,angle:0,t:0,d:0,brakeCm,stopped:false,peak:0,hold:0,done:false,passed:false,history:[],confirmed:false};
 }
 // 停车实验采用匀减速模型。巡航速度和减速度为演示参数，允许越过 A 点，
 // 不把路程裁剪到一整圈，否则任意刹车时机都会得到零误差。
@@ -37,14 +58,24 @@ function advance(s,distance){
   s.stopped=duration>=speed/braking;
 }
 // 前端教学模型。位置误差给出期望倾角，有限带宽的舵机追踪该角度。实心球无滑滚动的加速度为 5g sinθ / 7。
-export function integrate(s,dt,gain){
+export function integrate(s,dt,gain,delay=.033){
   const [,limit,distance]=requirements[s.mode];
   const n=Math.ceil(dt*240);
   for(let i=0;i<n&&!s.done;i++){
     const h=dt/n;
     s.t+=h;
     if(distance)advance(s,distance);
-    const target=clamp((s.x-s.goal)*.020*gain+s.v*.0095,-.14,.14);
+    // 60 Hz 采样、延迟交付。真实闭环同时受旧帧和舵机滞后影响，不能把未来球心提前反馈。
+    if(s.t>=s.nextSample){
+      s.pending.push({t:s.t,x:s.x});
+      s.nextSample+=1/60;
+    }
+    while(s.pending.length&&s.pending[0].t<=s.t-delay){
+      const sample=s.pending.shift();
+      trackBall(s.filter,sample.x,sample.t,s.t-sample.t);
+    }
+    const target=clamp((s.filter.predicted-s.goal)*.020*gain+s.filter.v*.0095,-.14,.14);
+    s.command=target;
     s.angle+=(target-s.angle)*(1-Math.exp(-h/.048));
     const vibration=distance?8*Math.sin(5*s.t)+2.8*Math.cos(12*s.t):0;
     s.v+=(-700.7*Math.sin(s.angle)-.52*s.v+vibration)*h;

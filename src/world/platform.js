@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Shapes,glow,random } from './shapes.js';
 import { layout,gardens,steps,paths } from './physics.js';
+import { fountain } from './fountain.js';
 import { locations } from '../data.js';
 
 const brass=0xcc9044,metal=0x27445a,cream=0xffe5ac,light=0xffefac;
@@ -60,18 +61,13 @@ function compass(scene,s,texture,updates){
   }
   const mover=dial.finish();mover.position.y=4;
   glow(scene,texture,0xffca56,0,4,0,9,.78);
-  for(let i=0;i<16;i++){
-    const a=i*circle/16;
-    for(let j=0;j<17;j++){
-      const t=j/17,d=1.19+t*1.77;
-      s.orb(0x93faff,d*Math.sin(a),1.1+4.8*t*(1-t)-.6*t,d*Math.cos(a),.029,.066,.029,true);
-    }
-  }
+  fountain(scene,s,updates);
   updates.push(t=>{mover.rotation.y=t*.31;mover.rotation.x=Math.sin(t*.56)*.17});
 }
 
 export function platform(scene,texture,updates){
-  const s=new Shapes(scene),r=random(735);
+  const s=new Shapes(scene),r=random(735),lamps=[];
+  function placeLamp(x,z,h){lamp(s,x,z,h);lamps.push(x,h,z)}
   s.tube(metal,0,-1.04,0,layout.plaza,2.02);
   // 使用高分段圆盘封顶，避免地表物理边界与低边数圆柱外沿错开。
   const cap=new T.Mesh(new T.CircleGeometry(layout.plaza,144),new T.MeshStandardMaterial({color:0xd2baa0}));
@@ -91,13 +87,14 @@ export function platform(scene,texture,updates){
     if(i%20>=3&&i%20<=17){
       const b=a+circle/120;
       for(const d of [20.29,35.32,40.65]){
-        if(d===40.65&&(i%20<=5||i%20>=15))continue;
+        if(d===40.65&&(i%20<=5||i%20>=15||(i>=27&&i<=32)))continue;
         s.tube(metal,d*x,.49,d*z,.058,1);
         s.beam(brass,[d*x,1,d*z],[d*Math.sin(b),1,d*Math.cos(b)],.07);
       }
     }
     if(i%20===10){
-      lamp(s,x*40.2,z*40.2,4.3);
+      // 东侧门厅沿环廊开口，路灯改放到展馆两侧，中央保留通道。
+      if(i!==30)placeLamp(x*40.2,z*40.2,4.3);
       s.tube(metal,x*38,-9,z*38,.8,17);
     }
   }
@@ -118,9 +115,9 @@ export function platform(scene,texture,updates){
       bridge(brass,28,k*2.78,.005,.102,.021,15.25);
       for(let n=0;n<9;n++)bridge(metal,20+n*1.93,k*3.2,.54,.12,1.09,.12);
       for(const d of [19.55,27.66,35.4]){
-        const [x,z]=local(d,k*3.24);lamp(s,x,z,3.48);
+        const [x,z]=local(d,k*3.24);placeLamp(x,z,3.48);
       }
-      const [x,z]=local(12.55,4.45*k);lamp(s,x,z,3.7);
+      const [x,z]=local(12.55,4.45*k);placeLamp(x,z,3.7);
       // 灯柱上的竖旗颜色与桥面一致。向外挑出，不侵占可行走宽度。
       bridge(brass,19.55,k*3.99,3.13,1.67,.076,.08);
       bridge(tint,19.55,k*4.03,2.21,1.23,1.78,.066);
@@ -164,4 +161,5 @@ export function platform(scene,texture,updates){
     }
     geo.attributes.position.needsUpdate=true;
   });
+  return lamps;
 }

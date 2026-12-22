@@ -1,8 +1,10 @@
 import * as T from 'three';
 import { glowTexture } from './shapes.js';
+import { plazaLighting } from './lighting.js';
 import { horizon,highlands } from './horizon.js';
 import { railway,exhibits } from './models.js';
 import { platform } from './platform.js';
+import { pavilion } from './pavilion.js';
 import { walkingControls } from './walk.js';
 import { worldHUD } from './hud.js';
 import { districts } from './districts.js';
@@ -30,19 +32,21 @@ function createScene(renderer){
   const scene=new T.Scene(),updates=[],texture=glowTexture();
   scene.background=new T.Color(0xffdfbc);
   scene.fog=new T.FogExp2(0xffe5d0,.0074);
-  scene.add(new T.HemisphereLight(0xfff7ed,0xa7bfdc,1.58));
+  const ambient=new T.HemisphereLight();scene.add(ambient);
   const light=new T.DirectionalLight(0xffdcaa,2.19);
   light.position.set(65,81,-50);scene.add(light);
   plazaShadows(renderer,light);
   const rim=new T.DirectionalLight(0xfff2e3,.59);
   rim.position.set(-8,7,12);scene.add(rim);
-  horizon(scene,updates);highlands(scene,updates);
+  const sky=horizon(scene,updates);highlands(scene,updates);
   const carriage=railway(scene,updates);
-  platform(scene,texture,updates);exhibits(scene,texture,updates);
+  const lamps=platform(scene,texture,updates);exhibits(scene,texture,updates);
   districts(scene,texture,updates);
   streets(scene,updates);
+  pavilion(scene,texture);
   scene.traverse(obj=>{if(obj.isMesh&&obj.material?.isMeshStandardMaterial)obj.receiveShadow=true});
-  return {scene,updates,carriage};
+  const setSky=plazaLighting(scene,updates,texture,lamps,sky,ambient,light,rim,renderer);
+  return {scene,updates,carriage,setSky};
 }
 
 // 世界按需创建一次。切换鸟瞰只改镜头，位置、跳跃和场景时间完整保留。
@@ -55,12 +59,12 @@ window.createEngine=()=>{
     mission:(...args)=>createMission(renderer,...args)
   };
 };
-function createMap(renderer,viewport,markers,open){
+function createMap(renderer,viewport,markers,open,waterSound){
   const canvas=document.createElement('div');
   canvas.className='walk-canvas';
   viewport.append(canvas);
   const camera=new T.PerspectiveCamera(68,1,.075,480);
-  const {scene,updates,carriage}=createScene(renderer);
+  const {scene,updates,carriage,setSky}=createScene(renderer);
   const rider=passenger(carriage,camera,canvas);
   const collect=starHunt(scene);
   let riding=false;
@@ -130,13 +134,18 @@ function createMap(renderer,viewport,markers,open){
     const dt=Math.max(0,Math.min(elapsedSeconds,.24));
     last=time;controls.move(dt);
     const step=reduce.matches&&!riding?0:dt;clock+=step;
-    for(const update of updates)update(clock,step,camera);
+    // 第四个参数保留真实帧间隔。减少动态时主场景停摆，喷泉只让水面细纹缓慢流动。
+    for(const update of updates)update(clock,step,camera,dt);
     collect(clock,step,flying||riding?null:controls.position);
-    if(riding)rider.move();
+    if(riding)rider.move(dt);
+    waterSound(flying||riding?Infinity:Math.hypot(camera.position.x,camera.position.z));
     renderer.render(scene,camera);if(!riding)hud.update(w,h);
   }
   function setActive(on){
     if(active===on)return;
+    // 暂停、切后台或打开导览时释放触摸捕获，恢复时保留已经转好的方向。
+    if(riding)rider.enable(on);
+    if(!on)waterSound();
     active=on;controls.enable(on&&!flying&&!riding);cancelAnimationFrame(raf);
     if(on){
       canvas.append(renderer.domElement);
@@ -146,7 +155,7 @@ function createMap(renderer,viewport,markers,open){
   }
   window.addEventListener('resize',resize);
   return {
-    active:setActive,visit,lock:controls.lock,
+    active:setActive,setSky,visit,lock:controls.lock,
     toggleRide(){setRide(!riding)},
     toggleFly(){if(riding){riding=false;rider.show(false)}setFlight(!flying);if(!flying)controls.lock()},
     get fps(){return framesPerSecond},

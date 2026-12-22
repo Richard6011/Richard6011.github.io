@@ -8,7 +8,7 @@ function targets(s,floor,temperature,humidity,record,center){
   const {key}=s.points[s.index],second=facingBack(s);
   if(record)return record.tracks.filter(t=>t.visible).map(t=>[
     1.61,t.down?.06:.12,t.z,.139,t.down?.115:.216,
-    '#'+t.id+' '+(!t.confirmed?t.hits+'/6':t.down?'倒伏':'正常')
+    '#'+t.id+' '+(!t.confirmed?t.hits+'/6':t.pose===null?'待判':t.pose?'倒伏':'正常')
   ]);
   if(s.phase!=='hold')return [];
   const light=signalAt(s.clock,s.mode);
@@ -25,7 +25,7 @@ function targets(s,floor,temperature,humidity,record,center){
     case 6:return second?person(-.948,-.608,3):person(-.851,-.952,3);
     case 8:return s.wait<1.1?person(-.56,.09,3,true):[[-.107,.519,1.237,.63,.203,light]];
     case 10:return [[-.923,.282,1.33,.199,.195,temperature+' ℃'],[-.671,.282,1.33,.199,.195,humidity+' %'],[-.797,.104,1.28,.36,.088,'235.1 kWh']];
-    case 12:return [[-1.283,.096+(floor-1)*.084,1.01,.295,.066,'热区 · '+floor+' F']];
+    case 12:return !floor?[]:[[-1.283,.096+(floor-1)*.084,1.01,.295,.066,'热区 · '+floor+' F']];
     case 13:return person(-1.192,.178,2,true);
     case 15:return [plate(0)];
     case 16:return second?Array.from({length:4},(_,i)=>[.651,.146,.82+i*.153,.139,.243,i%2?'闭':'开']):[plate(1)];
@@ -55,6 +55,7 @@ export function optics(root){
       overlay.width=w*ratio;overlay.height=h*ratio;c.scale(ratio,ratio);
     }
     c.clearRect(0,0,w,h);
+    if(view===3)return;
     if(view!==1){
       // 旁观视角显示视锥、扫描线与实时车位，帮助找到小车实际观察的方向。
       function toScreen(a,r){

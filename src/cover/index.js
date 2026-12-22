@@ -100,8 +100,8 @@ export function createExpress(renderer){
     },
     setSky(i){
       const p=panoramas[i];
-      ambient.color.set(p.fill);sun.color.set(p.sun);
-      scene.fog.color.set(p.fog);sun.intensity=[2.27,2.2,1.03][i];ambient.intensity=[1.69,1.52,1.04][i];
+      ambient.color.set(p.fill).lerp(new T.Color(0xffffff),[.1,.53,.67][i]);sun.color.set(p.sun);
+      scene.fog.color.set(p.fog);sun.intensity=[2.27,2.37,2.12][i];ambient.intensity=[1.69,2.12,2.54][i];
     }
   };
 }

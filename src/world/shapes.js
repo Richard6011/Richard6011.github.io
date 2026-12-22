@@ -20,7 +20,11 @@ export class Shapes {
   soft(c,x,y,z,w,h,d,rot,lit){this.add('soft',c,[x,y,z],[w,h,d],rot,lit)}
   orb(c,x,y,z,w,h,d,lit,rot){this.add(w<.23?'bead':w>=5?'puff':'orb',c,[x,y,z],[w,h,d],rot,lit)}
   rock(c,x,y,z,w,h,d,rot,lit){this.add('rock',c,[x,y,z],[w,h,d],rot,lit)}
-  tube(c,x,y,z,r,h,rot,lit){this.add(r<.35?'rod':'tube',c,[x,y,z],[r,h,r],rot,lit)}
+  tube(c,x,y,z,r,h,rot,lit){
+    // 赛台以米建模，几厘米的轮毂和镜头在部件视角中会占满屏幕，单独提高圆周精度。
+    const kind=r>=.35?'tube':this.node.userData.precise&&r>=.004?'detail':'rod';
+    this.add(kind,c,[x,y,z],[r,h,r],rot,lit);
+  }
   cone(c,x,y,z,r,h,rot,lit){this.add('cone',c,[x,y,z],[r,h,r],rot,lit)}
   ring(c,x,y,z,r,rot=[Math.PI/2,0,0],lit=true){this.add('ring',c,[x,y,z],[r,r,r],rot,lit)}
   beam(c,a,b,r,lit=false){
@@ -34,7 +38,7 @@ export class Shapes {
       box:()=>new T.BoxGeometry(),soft:()=>new RoundedBoxGeometry(1,1,1,2,.18),
       // 小灯、水珠、云团和细杆在整片广场重复数百次，按屏幕占比减少几何分段。
       bead:()=>new T.SphereGeometry(1,7,5),puff:()=>new T.SphereGeometry(1,11,7),
-      rod:()=>new T.CylinderGeometry(1,1,1,7),
+      rod:()=>new T.CylinderGeometry(1,1,1,7),detail:()=>new T.CylinderGeometry(1,1,1,32),
       orb:()=>new T.SphereGeometry(1,14,10),rock:()=>new T.DodecahedronGeometry(1),
       tube:()=>new T.CylinderGeometry(1,1,1,20),cone:()=>new T.ConeGeometry(1,1,10),
       ring:()=>new T.TorusGeometry(1,.015,6,64)

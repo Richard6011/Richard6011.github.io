@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {places} from '../data.js';
+import {hardware} from './hardware.js';
 import {icon} from '../icons.js';
 import {community} from './aic.js';
 import {balance} from './h.js';
@@ -7,7 +8,8 @@ import {recon} from './recon.js';
 import {capture} from './capture.js';
 
 const factories={aic:community,ball:balance,robo:recon,ws63:capture};
-const views={aic:['旁观','车载','俯视'],ball:['旁观','车载','俯视'],robo:['旁观','车载','俯视'],ws63:['全身','近景','俯视']};
+const vehicleViews=['旁观','车载','俯视','部件'];
+const views={aic:vehicleViews,ball:vehicleViews,robo:vehicleViews,ws63:['全身','近景','俯视']};
 
 // 场景退出时回收 GPU 资源，不能只调用 scene.clear()，实例矩阵、文字纹理也占用显存。
 function release(scene){
@@ -58,6 +60,7 @@ export function createMission(renderer,root,id,{exit,switchTo,archive}){
     dirty=true;
   }
   function setView(next){
+    tools?.change(next);
     view=next;theta=phi=0;zoom=1;dirty=true;
     root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.view===view)));
     $('.arena').dataset.view=view;
@@ -65,6 +68,7 @@ export function createMission(renderer,root,id,{exit,switchTo,archive}){
   let task;
   task=factories[id]({scene,root,$,aside,play,setView,redraw:()=>dirty=true,
     get running(){return playing},get view(){return view},signal:abort.signal});
+  const tools=task.vehicle&&hardware({aside,$,redraw:()=>dirty=true},id,task.vehicle);
   const toggle=()=>{
     if(task.ended?.())task.reset();
     play(!playing);
@@ -84,7 +88,7 @@ export function createMission(renderer,root,id,{exit,switchTo,archive}){
     theta-=dx*.008;phi=T.MathUtils.clamp(phi+dy*.006,-1.23,1.1);dirty=true;
   };
   screen.onpointerup=e=>{
-    if(drag&&drag.travel<6&&task.pick){
+    if(drag&&view!==3&&drag.travel<6&&task.pick){
       const r=screen.getBoundingClientRect();
       const ray=new T.Raycaster();
       ray.setFromCamera({x:(e.clientX-r.left)*2/r.width-1,y:1-(e.clientY-r.top)*2/r.height},camera);
@@ -106,7 +110,7 @@ export function createMission(renderer,root,id,{exit,switchTo,archive}){
   const observer=new ResizeObserver(resize);observer.observe(screen);
   const center=new T.Vector3();
   function aim(){
-    const {focus=[0,0,0],distance,yaw=0,pitch=.77,eye,look,fov=42}=task.shot(view,camera.aspect);
+    const {focus=[0,0,0],distance,yaw=0,pitch=.77,eye,look,fov=42}=view===3?tools.shot(camera.aspect):task.shot(view,camera.aspect);
     camera.fov=eye?Math.min(126,fov*zoom):fov;camera.updateProjectionMatrix();
     // 车载镜头取自机器人局部坐标。拖动仅调整观察方向，不改变自动巡检的航向。
     if(eye){
@@ -127,7 +131,7 @@ export function createMission(renderer,root,id,{exit,switchTo,archive}){
     // 面板扫描动画可单独重放，暂停底盘后仍能逐层看图；静止时跳过 WebGL 绘制。
     if(!playing&&!dirty){task.idle?.(dt);return}
     if(task.update(playing?dt:0,dt)||dirty||playing){
-      aim();renderer.render(scene,camera);task.overlay?.(camera);dirty=false;
+      aim();renderer.render(scene,camera);task.overlay?.(camera);if(view===3)tools.overlay(camera);dirty=false;
     }
   }
   function enable(on){
@@ -148,7 +152,7 @@ export function createMission(renderer,root,id,{exit,switchTo,archive}){
     },
     key(e){
       if(root.classList.contains('expanded'))return;
-      if(e.code==='KeyV')setView((view+1)%3);
+      if(e.code==='KeyV')setView((view+1)%views[id].length);
       if(e.code==='Space'&&!e.target.closest('button,input,select')){e.preventDefault();toggle()}
     },
     dispose(){

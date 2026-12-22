@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {heatFrame,hotFloors,renderHeat,gauge} from './thermal.js';
 import {field,plates,towers} from './community.js';
 import {patrol,signalAt,facingBack} from './route.js';
 import {bikes,parkingScan} from './parking.js';
@@ -43,7 +44,7 @@ export function community(ui){
   const annotate=optics(root);
   const fallen=bikes.map(b=>b.down);
   let record=null;
-  let run,rate=1,previous=-1,layer='light',floor=2,temperature=26,humidity=54;
+  let run,rate=1,previous=-1,layer='light',floor=2,peak=38,hot=2,noise=0,temperature=26,humidity=54;
   aside.innerHTML=`<small>AIC　/　智慧社区</small><h2>社区巡检</h2>
     <div class="feature"><button class="jump-fire">${icon('locate')} 火点识别分解</button>
       <button class="jump-bike">${icon('play')} 扫停车区</button></div>
@@ -71,12 +72,17 @@ export function community(ui){
         <div class="row"><b>停车带横移录像</b><span>20 Hz · 轨迹仿真</span></div>
         <strong class="bike-result"></strong>
         <div class="slots">${bikes.map((_,i)=>`<button data-slot="${i}"></button>`).join('')}</div>
-        <p>点击车号切换倒伏状态。以车号模拟跟踪 ID，同一辆车进入画面中央满 6 帧才计入总数。点「扫停车区」可重放。</p>
+        ${control('姿态误检比例',0,10,1,0,'noise')}
+        <strong class="vote"></strong>
+        <p>点车号切换实物姿态。以车号模拟跟踪 ID，命中 6 帧后计数。最近 10 帧内，单一姿态至少 3 票，累计分占比满 60% 才确认，改判需 75%。误检只改变投票。</p>
         <p>街区另有违停车辆，A 街和 B 街各 1 辆，单独统计。</p>
       </section>
       <section class="task-panel" hidden><b class="task-caption"></b><p class="task-description"></p>
-        <div class="heat-input">${control('异常楼层',1,6,1,2,'heat')}</div>
-        <div class="meter-input">${control('温度指针',0,50,1,26,'temp')}${control('湿度指针',0,100,1,54,'rh')}</div>
+        <div class="heat-input">${control('热源高度',1,6,.25,2,'heat')}${control('热源温度',22,45,1,38,'peak')}
+          <canvas width="560" height="288" aria-label="热区重心和各层均温"></canvas><strong class="hot-result"></strong>
+          <p>模拟 32 × 24 热图。白框表示楼面分层。忽略楼外和孤立的热像素，按四邻域连通热斑重心归层，且层均温达到 25 ℃ 才确认。</p></div>
+        <div class="meter-input">${control('温度指针',0,50,1,26,'temp')}${control('湿度指针',0,100,2,54,'rh')}<strong class="gauge-result"></strong>
+          <p>从指针角度反算 270° 刻度，温度按 1 ℃、湿度按 2% 取整。数显示例按固定一位小数解析，2351 → 235.1 kWh。</p></div>
         <button class="show-light">切换信号灯输入</button>
       </section>
     </div>`;
@@ -103,6 +109,7 @@ export function community(ui){
     run=patrol(branch);
     select(root,'branch',branch);select(root,'light',0);
     const {points}=run.state;
+    model.arrows.forEach((m,i)=>m.visible=i===branch);
     model.stop.position.set(branch?-1.42:-1.71,.013,branch?-.51:-.229);
     model.stop.rotation.y=branch?-Math.PI/2:Math.PI;
     overlay.branch(points);
@@ -127,12 +134,16 @@ export function community(ui){
   });
   function countBikes(s){
     const start=s.points.find(p=>p.key===18);
-    record=parkingScan(start.z,s.z,fallen);
+    record=parkingScan(start.z,s.z,fallen,noise);
+    const t=record.tracks.find(t=>t.visible)??record.tracks.at(-1);
+    setText($('[data-value="noise"]'),noise*10+' %');
+    setText($('.vote'),'#'+t.id+' · 命中 '+t.hits+' 帧　最高票占比 '+Math.round(t.ratio*100)+'%');
     if(layer!=='bike')panel('bike');
-    setText($('.bike-result'),'已确认 '+record.total+' / '+bikes.length+'　正常 '+record.upright+'　倒伏 '+record.fallen);
+    setText($('.bike-result'),'已确认 '+record.total+' / '+bikes.length+'　正常 '+record.upright+'　倒伏 '+record.fallen+'　待判 '+record.unknown);
     for(const t of record.tracks){
       const b=slots[t.id-1];
-      setText(b,'#'+t.id+' '+(t.down?'倒伏':'正常'));
+      setText(b,'#'+t.id+' '+(!t.confirmed?'待计':t.pose===null?'待判':t.pose?'倒伏':'正常'));
+      b.title='模型姿态 · '+(t.down?'倒伏':'正常');
       b.setAttribute('aria-pressed',String(t.down));
       b.classList.toggle('locked',t.confirmed);
       b.classList.toggle('scanning',t.visible);
@@ -145,7 +156,19 @@ export function community(ui){
   root.querySelectorAll('[data-light]').forEach(b=>b.onclick=()=>{
     const mode=+b.dataset.light;run.setMode(mode);select(root,'light',mode);redraw();
   });
-  $('[data-input="heat"]').oninput=e=>{floor=+e.target.value;redraw()};
+  function heat(){
+    const values=heatFrame(floor,peak),stats=hotFloors(values);
+    hot=stats.find(item=>item.hot)?.floor;
+    renderHeat($('.heat-input canvas'),values,stats);
+    setText($('.hot-result'),hot?'双重确认 · '+hot+' 楼异常':'未通过重心与均温检查');
+    setText($('[data-value="peak"]'),peak+' ℃');
+    model.hotspot.material.color.set(peak>=25?0xff672d:0x2371ab);
+    redraw();
+  }
+  heat();
+  $('[data-input="heat"]').oninput=e=>{floor=+e.target.value;heat()};
+  $('[data-input="peak"]').oninput=e=>{peak=+e.target.value;heat()};
+  $('[data-input="noise"]').oninput=e=>{noise=+e.target.value;record=null;redraw()};
   $('[data-input="temp"]').oninput=e=>{temperature=+e.target.value;redraw()};
   $('[data-input="rh"]').oninput=e=>{humidity=+e.target.value;redraw()};
   function info(point){
@@ -160,7 +183,7 @@ export function community(ui){
       people:['街区计数','前视相机转向立牌。按所在街区累加人偶，双向点需要分别观察两侧。沙盘摆放了 A 街和 B 街各 8 人。'],
       turn:['原地转向','底盘对准下一段道路，再沿规划线移动。点选地面附近的航点可以跳转。'],
       sign:['路口决策',run.state.branch?'左侧禁止通行，沿外街直行，先看 D 楼。':'前方禁止直行，左转进入 A、B 街区。'],
-      heat:['热成像与楼层对齐','调整异常楼层，观察 D 楼橙色热区。用热点中心在楼体内的相对高度匹配楼层。'],
+      heat:['热成像与楼层对齐','把热区移到两层之间，观察均温与重心的判定。'],
       meter:['站房读表','切到车载视角，拖动指针模拟表盘变化。以左端为零，按扫过的角度换算读数。下方数显为 OCR 示例。'],
       plate:['车牌定位','先选最靠近画面中心的车牌，裁切后送入 OCR。1 号车位示例为 '+plates[0]+'。'],
       trash:['车牌与垃圾桶','面向 2 号车位读取 '+plates[1]+'，再掉头关联四个桶的颜色、桶盖和投放物。蓝、绿开盖，红、灰关盖。'],
@@ -187,8 +210,9 @@ export function community(ui){
   let oldLight='';
   change(0);
   return {
+    vehicle:model.car,
     idle(dt){if(layer==='fire')scan.draw(dt)},
-    overlay(camera){annotate(camera,run.state,ui.view,floor,temperature,humidity,record,scan.center)},
+    overlay(camera){annotate(camera,run.state,ui.view,hot,temperature,humidity,record,scan.center)},
     startLabel:'开始巡检',ended:()=>run.state.done,reset:()=>change(run.state.branch),
     pick(ray){
       if(ui.view===1)return;
@@ -225,6 +249,10 @@ export function community(ui){
       setText($('[data-value="temp"]'),temperature+' ℃');
       setText($('[data-value="rh"]'),humidity+' %');
       model.needles.forEach((hand,i)=>hand.rotation.z=(.5-(i?humidity/100:temperature/50))*Math.PI*1.5);
+      if(point.kind==='meter'){
+        const [a,b]=model.needles.map((hand,i)=>gauge(hand.rotation.z,i?100:50,i?2:1));
+        setText($('.gauge-result'),a.sweep.toFixed(1)+'° → '+a.value+' ℃　'+b.sweep.toFixed(1)+'° → '+b.value+' %');
+      }
       model.car.position.set(s.x,.009,s.z);model.car.rotation.y=s.yaw;
       const recording=point.key===18&&facingBack(s)||point.key===19;
       if(recording){

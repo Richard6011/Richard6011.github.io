@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {stations,hub} from '../data.js';
+import {viewedPrint,hall} from './gallery-layout.js';
+import {stations,hub,gallery} from '../data.js';
 import {radar} from './radar.js';
 
 // 地图与三维世界共享站点数据。鸟瞰中的标签用来前往该站，步行时则打开附近的展品。
@@ -9,8 +10,8 @@ export function worldHUD(markers,camera,open,travel){
   const flyLabel=$('#fly span:last-of-type');
   const forward=new T.Vector3();
   const drawRadar=radar();
-  let target=null,flying=false;
-  const read=p=>open(p===hub?'map':p.id);
+  let target=null,flying=false,photo;
+  const read=p=>open(p===hub?'map':p.id,p===gallery?photo?.id:undefined);
   const labels=stations.map((p,i)=>{
     const button=document.createElement('button'),label=document.createElement('span');
     label.textContent=(i?i+'　':'')+p.site;button.append(label);
@@ -34,9 +35,11 @@ export function worldHUD(markers,camera,open,travel){
     use.hidden=true;target=null;
   }
   function pick(x,y){
-    // 未锁定时可以点击屏幕上的实物。只检测七个展台，避免对整座广场逐面求交。
+    // 未锁定时可以点击屏幕上的实物。只检测展台和画框，避免对整座广场逐面求交。
     const ray=new T.Raycaster();
     ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
+    const print=viewedPrint(camera.position,ray.ray.direction);
+    if(print){open('gallery',print.id);return true}
     const point=new T.Vector3();
     for(const {p,dist} of labels){
       if(dist>10)continue;
@@ -46,8 +49,13 @@ export function worldHUD(markers,camera,open,travel){
     return false;
   }
   // 先算投影和距离，近站优先。隐藏与更近标签重叠的远站，不能让被挡住的标签抢走互动。
+  // 进馆后面朝任一面展墙都能交互，远方的浮标也不再穿墙。
+  const posInHall=pos=>!flying&&pos.x>gallery.x-hall.front-.5&&Math.abs(pos.z)<hall.half;
   function update(w,h){
-    camera.getWorldDirection(forward);forward.y=0;forward.normalize();
+    camera.getWorldDirection(forward);
+    const frame=flying?null:viewedPrint(camera.position,forward);
+    const inside=posInHall(camera.position);
+    forward.y=0;forward.normalize();
     if(!flying)drawRadar(camera.position,forward);
     const boxes=[],pos=camera.position,small=w<720;
     let next=null;
@@ -59,9 +67,12 @@ export function worldHUD(markers,camera,open,travel){
     labels.sort((a,b)=>a.dist-b.dist);
     for(const {p,point,button,dist} of labels){
       const dot=((p.x-pos.x)*forward.x+(p.z-pos.z)*forward.z)/Math.max(dist,.01);
-      if(!flying&&!next&&dist<(p===hub?6.5:9.6)&&dot>.45)next=p;
+      const range=p===hub?6.5:p===gallery?10.5:9.6;
+      const byPrint=p===gallery&&(inside||frame);
+      if(!flying&&!next&&(byPrint||dist<range&&dot>.45))next=p;
       const x=w*(1+point.x)/2,y=h*(1-point.y)/2;
-      const visible=Math.abs(point.z)<1&&x>(small?39:57)&&x<w-(small?39:57)&&y>(flying?45:small?99:128)&&y<h-35
+      const hideMarker=inside||(!flying&&p===gallery&&dist<11);
+      const visible=!hideMarker&&Math.abs(point.z)<1&&x>(small?39:57)&&x<w-(small?39:57)&&y>(flying?45:small?99:128)&&y<h-35
         &&(flying||(!boxes.some(b=>Math.abs(b.x-x)<124&&Math.abs(b.y-y)<58)&&dist<73));
       if(button.hidden===visible)button.hidden=!visible;
       if(!visible)continue;
@@ -70,9 +81,14 @@ export function worldHUD(markers,camera,open,travel){
       const css=`translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,${flying?'-50%':'-100%'})`;
       if(button.style.transform!==css)button.style.transform=css;
     }
-    if(next!==target){
+    if(next!==target||frame!==photo){
+      photo=frame;
       target=next;use.hidden=!next;
-      if(next)use.textContent=(matchMedia('(pointer:coarse)').matches?'':'E　')+(next===hub?'打开导览':next.short?'体验'+next.short:'进入'+next.site);
+      if(next){
+        const action=next===hub?'打开导览':next.short?'体验'+next.short:'进入'+next.site;
+        const text=next===gallery&&frame?'欣赏「'+frame.title+'」':action;
+        use.textContent=(matchMedia('(pointer:coarse)').matches?'':'E　')+text;
+      }
     }
     const nearest=labels[0];
     const zone=flying?'云海全景':nearest.dist<12?nearest.p.site:

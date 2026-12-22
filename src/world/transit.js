@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {locations} from '../data.js';
+import {rideLook} from './ride-look.js';
+import {stops} from '../data.js';
 import {Shapes} from './shapes.js';
 import {decal} from '../missions/stage.js';
 
@@ -55,32 +56,25 @@ export function passenger(car,camera,canvas){
   const button=document.querySelector('#ride span:last-of-type'),hud=document.querySelector('#hud');
   const label=document.querySelector('#location-name');
   const exit=document.createElement('button');exit.className='glass alight';hud.append(exit);
-  let riding=false,pan=0,tilt=-.215,drag=null,near=locations[0];
+  const look=rideLook(canvas);
+  let near=stops[0];
   exit.hidden=true;
   exit.onclick=()=>document.querySelector('#ride').click();
-  canvas.addEventListener('pointerdown',e=>{
-    if(!riding)return;
-    canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];
-  });
-  canvas.addEventListener('pointermove',e=>{
-    if(!riding||!drag||!canvas.hasPointerCapture(e.pointerId))return;
-    pan=T.MathUtils.clamp(pan-(e.clientX-drag[0])*.005,-1.24,1.24);
-    tilt=T.MathUtils.clamp(tilt-(e.clientY-drag[1])*.004,-.53,.56);
-    drag=[e.clientX,e.clientY];
-  });
-  canvas.addEventListener('lostpointercapture',()=>drag=null);
   return {
+    enable:look.enable,
     get station(){return near.id},
     show(on){
-      riding=on;exit.hidden=!on;hud.classList.toggle('riding',on);
-      button.textContent=on?'下车':'乘车';pan=0;tilt=-.215;
+      look.enable(on);exit.hidden=!on;hud.classList.toggle('riding',on);
+      button.textContent=on?'下车':'乘车';
+      if(on)look.reset();
     },
-    move(){
+    move(dt){
+      const {pan,tilt}=look.update(dt);
       // 相机是车厢坐标系内的乘客。车身旋转和横移都先更新，再变换眼睛的位置。
       camera.position.set(0,2.16,-.327).applyQuaternion(car.quaternion).add(car.position);
       camera.rotation.set(tilt,car.rotation.y+pan,0,'YXZ');
       const distance=p=>Math.hypot(p.x-camera.position.x,p.z-camera.position.z);
-      near=locations.reduce((best,p)=>distance(p)<distance(best)?p:best);
+      near=stops.reduce((best,p)=>distance(p)<distance(best)?p:best);
       if(label.textContent!=='环线列车')label.textContent='环线列车';
       const title='在「'+near.site+'」下车';
       if(exit.textContent!==title)exit.textContent=title;

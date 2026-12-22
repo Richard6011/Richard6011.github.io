@@ -70,6 +70,22 @@
 #mission.expanded .row{margin:5px 0 9px}
 #mission.expanded .vision-note{min-height:24px}
 #mission.expanded .stages button{font-size:14px}
+.detection{pointer-events:none;border:2px solid;box-shadow:0 0 0 1px #0c172148}
+.detection span{position:absolute;bottom:100%;left:-2px;font:bold 13px/1.5 Consolas,"Microsoft YaHei",sans-serif;background:#061422eb;white-space:nowrap;padding:3px 8px;border-radius:6px 6px 0 0}
+.parts,.telemetry{padding:13px 15px;border:1px solid var(--stroke);border-radius:12px;background:#102b39;margin:12px 0}
+.parts p,.telemetry p{margin:6px 0 0}
+.part-pin{pointer-events:none;transform:translate(-50%,calc(-100% - 18px));border:1px solid #7af5da;background:#092331e6;color:#99ffe9;font-size:13px;padding:6px 10px;border-radius:7px}
+.part-pin:after{content:"";position:absolute;top:calc(100% + 14px);left:calc(50% - 5px);width:8px;height:8px;background:#f8c45b;border:2px solid white;border-radius:50%;box-shadow:0 0 0 5px #ffcb6359}
+.arena[data-view="3"] .hud-note,.arena[data-view="3"] .optics{display:none}
+.patrol-tags{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:7px}
+.patrol-tags span{font:12px/22px Consolas,monospace;border-radius:5px;background:#1d3346;color:#aec9db;text-align:center}
+.patrol-tags .visited{color:#092833;background:#6ce6c8}
+.run-summary{font:14px/1.6 Consolas,"Microsoft YaHei",sans-serif;color:#ffdb86}
+.pair{display:flex;gap:22px;justify-content:center;color:#b8cede;text-align:center;font-size:12px;margin:10px}
+.pair canvas{width:80px;image-rendering:pixelated;margin:5px}
+.instruments details{padding:11px 0;border-bottom:1px solid var(--stroke);font-size:14px}
+.instruments summary{cursor:pointer}
+.ledger{white-space:pre-line}
 @media(max-width:1050px){
   #mission .subjects{gap:1px}
   #mission .subjects button{font-size:14px}

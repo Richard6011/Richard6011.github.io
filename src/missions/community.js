@@ -113,7 +113,13 @@ function people(s,x,z,n,angle){
     s.tube(white,dx,.026,dz,.047,.015);
     s.orb(0xffc7a1,dx,.206,dz,.032,.038,.032);
     s.orb(dark,dx,.224,dz,.035,.025,.035);
-    s.soft(c,dx,.129,dz,.079,.104,.044,[0,angle,0]);
+    s.soft(c,dx,.129,dz,.068,.104,.044,[0,angle,0]);
+    for(const k of [-1,1]){
+      const u=Math.cos(angle)*k,v=-Math.sin(angle)*k;
+      s.beam(c,[dx+u*.03,.166,dz+v*.03],[dx+u*.043,.117,dz+v*.043],.011);
+      s.orb(0xffc7a1,dx+u*.043,.11,dz+v*.043,.009,.013,.009);
+      s.soft(dark,dx+u*.021,.041,dz+v*.021,.027,.019,.044,[0,angle,0]);
+    }
     for(const k of [-1,1])s.tube(dark,dx+.021*k*Math.cos(angle),.068,dz-.021*k*Math.sin(angle),.012,.089);
   }
 }
@@ -123,7 +129,17 @@ function bike(s,x,z,i,down){
     s.tube(dark,x+k*.084,down?.038:.065,z,.044,.026,down?null:axis);
     s.tube(0x9ab6c1,x+k*.084,down?.044:.065,z,.026,.032,down?null:axis);
   }
+  // 实拍中可辨认前叉、脚踏、靠背和后挡泥板。倒伏时把把手沿地面放平。
   s.box(c,x,down?.046:.079,z,.19,.028,.038);
+  s.soft(c,x+.061,down?.048:.107,z,.093,.042,.052);
+  s.soft(dark,x-.019,down?.055:.097,z,.055,.009,.04);
+  for(const k of [-1,1]){
+    s.box(dark,x-.071,down?.054+k*.036:.208,z+(down?.11:k*.036),.023,down?.024:.019,down?.017:.023);
+    s.beam(0x8997a1,[x-.084,down?.044:.065,z+.016*k],[x-.073,down?.05:.156,z+(down?.062:0)],.004);
+    if(!down)s.beam(c,[x+.08,.109,z+.018*k],[x+.096,.148,z+.018*k],.005);
+  }
+  s.soft(0xf7482d,x+.103,down?.053:.114,z,.014,.012,.029);
+  s.soft(white,x-.084,down?.056:.183,z+(down?.084:0),.015,.022,.034,null,true);
   s.box(dark,x+.052,down?.06:.129,z,.081,.025,.046);
   s.beam(c,[x-.089,.05,z],[x-.067,down?.054:.208,z+(down?.11:0)],.014);
   s.box(dark,x-.067,down?.054:.208,z+(down?.11:0),.021,down?.093:.017,down?.024:.091);
@@ -194,11 +210,21 @@ export function field(scene){
   sign.tube(dark,0,.142,0,.012,.286);
   sign.tube(teal,0,.015,0,.068,.027);sign.tube(0xfb3224,0,.298,0,.112,.024,axis);
   sign.tube(white,0,.298,.013,.091,.009,axis);
-  sign.box(dark,0,.289,.024,.016,.123,.007);
-  sign.cone(dark,0,.346,.025,.04,.052);
+  const arrows=[0,1].map(branch=>{
+    const arrow=new Shapes(sign.node);
+    if(branch){
+      arrow.box(dark,.029,.276,.024,.017,.083,.007);
+      arrow.box(dark,0,.313,.024,.073,.017,.007);
+      arrow.cone(dark,-.042,.313,.025,.029,.046,[0,0,half]);
+    }else{
+      arrow.box(dark,0,.289,.024,.016,.123,.007);
+      arrow.cone(dark,0,.346,.025,.04,.052);
+    }
+    return arrow.finish();
+  });
   sign.box(0xe52920,0,.3,.036,.209,.022,.015,[0,0,-.8]);
   const stop=sign.finish();
   finishStage(s);
-  const car=rover(scene,0xff8e27);shadow(car,.61,.72);
-  return {car,hotspot,stop,lights,needles,slots};
+  const car=rover(scene);shadow(car,.61,.72);
+  return {car,hotspot,stop,lights,needles,slots,arrows};
 }

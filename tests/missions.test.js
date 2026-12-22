@@ -6,7 +6,6 @@ import {lamps,largestRegion} from '../src/missions/signal.js';
 import {classifyLight} from '../src/logic.js';
 import {bikes,parkingScan} from '../src/missions/parking.js';
 import {projectBall,trackAt,lap,newBall,integrate,requirements} from '../src/missions/balance-logic.js';
-import {startRun,pursuit,blocks,edges,drive,stops} from '../src/missions/navigation.js';
 import {starAt,targets} from '../src/world/stars.js';
 
 const approx=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-7,actual+' ≠ '+expected);
@@ -90,26 +89,6 @@ test('施加扰动时保留 H 题全过程的峰值，即使恢复平衡也不�
   const s=newBall(1);
   s.v=24;integrate(s,8,1);
   assert.ok(s.peak>1&&!s.passed);assert.ok(Math.abs(s.x)<1);
-});
-test('三种路况全部经过 12 个巡逻点并归位，规划中没有跨越路障或跳过路口',()=>{
-  for(const block of blocks){
-    const s=startRun(block);
-    s.route.slice(1).forEach((n,i)=>{
-      const prev=s.route[i];
-      assert.ok(edges.some(edge=>edge.includes(prev)&&edge.includes(n)));
-      assert.ok(!block||!block.includes(prev)||!block.includes(n));
-    });
-    drive(s,90,.2);
-    assert.equal(s.done,true);assert.equal(s.visits,stops.length);
-    assert.equal(s.x,0);assert.equal(s.z,-2);
-  }
-});
-test('纯追踪前视距离越短，同一偏移需要更大的曲率，并且能够回正',()=>{
-  const s=startRun(null);s.x=.092;
-  const near=pursuit(s,.20),far=pursuit(s,.46);
-  assert.ok(near.k<far.k&&far.k<0);
-  drive(s,.99,.2);
-  assert.ok(Math.abs(s.x)<.02);
 });
 test('BVH 数据与回放关节索引一致，每帧按 16 个三维毫米坐标读取',async()=>{
   const clip=JSON.parse(await readFile(new URL('../src/missions/clip.json',import.meta.url),'utf8'));

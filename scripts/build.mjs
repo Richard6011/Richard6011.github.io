@@ -1,5 +1,5 @@
 import { build, context } from 'esbuild';
-import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 
 // 只把展示目录打包，原始日志、证书、模型和目录外资料永远不进入产物。
@@ -16,6 +16,9 @@ const options = {
   outdir, bundle: true, format: 'iife', target: 'es2020',
   minify: true, legalComments: 'eof', logLevel: 'info',
   // 字体和项目实拍图已由 public 复制，保留相对于 dist/app.css 的地址。
+  // WebGL 从 file:// 读取外部图片会被跨域规则拦截，只把展墙小图内嵌进脚本。
+  // 相册大图仍在 public，打开分组时才加载。
+  loader: { '.webp':'dataurl' },
   external: ['./assets/*']
 };
 if (process.argv.includes('--serve')) {
@@ -28,12 +31,17 @@ if (process.argv.includes('--serve')) {
     await build(options);
     const { default: pages } = await import('gh-pages');
     const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
+    // Pages 会缓存同名脚本。让三个入口共用源码版本，离线构建仍可直接双击打开。
+    const version=git('rev-parse','--short','HEAD');
+    const index=outdir+'/index.html';
+    const html=await readFile(index,'utf8');
+    await writeFile(index,html.replace(/\.\/(?:app\.js|app\.css|world\.js)(?=")/g,url=>url+'?v='+version));
     // 发布工具会在独立目录中提交，显式传入当前仓库的身份，避免误用系统全局邮箱。
     const config = {
       branch: 'gh-pages',
       nojekyll: true,
       user: { name: git('config','user.name'), email: git('config','user.email') },
-      message: '发布云海列车 · ' + git('rev-parse','--short','HEAD')
+      message: '发布云海列车 · ' + version
     };
     // gh-pages 的返回值只覆盖部分错误。以完成回调为准，同时捕获初始化时的异常。
     await new Promise((resolve,reject) => {
