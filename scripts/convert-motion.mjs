@@ -23,11 +23,18 @@ const [count,step,...rows]=body.trim().split(/\r?\n/);
 const frames=Number(count.split(':')[1]),seconds=Number(step.split(':')[1]);
 if(frames!==rows.length||!seconds)throw new Error('帧数或采样间隔不正确');
 const keep=[0,1,2,3,6,7,9,10,11,13,14,15,16,17,18,19];
+// 多个录制共用同一套绑定，必须先确认拓扑，防止关节数相同但左右肢体顺序不同。
+const expected=['Hips','Spine','Chest','UpperChest','Neck','Head',
+  ...['Left','Right'].flatMap(side=>['Shoulder','UpperArm','LowerArm','Hand'].map(part=>side+part)),
+  ...['Left','Right'].flatMap(side=>['UpperLeg','LowerLeg','Foot'].map(part=>side+part))];
+if(names.join()!==expected.join()||parents.join()!=='-1,0,1,2,3,4,3,6,7,8,3,10,11,12,0,14,15,0,17,18'){
+  throw new Error('请使用相同骨架的 WS63 录制，避免错配关节');
+}
 const buffer=Buffer.alloc(frames*keep.length*6);
 let offset=0;
 for(const row of rows){
   const channels=row.trim().split(/\s+/).map(Number),positions=[],rotations=[];
-  if(channels.length!==names.length*6)throw new Error('关节通道数不符');
+  if(channels.length!==names.length*6||!channels.every(Number.isFinite))throw new Error('关节通道数不符');
   // 先用父级世界旋转转换子节点偏移，再累乘本地旋转，不能直接连接局部坐标。
   for(const [i,parent] of parents.entries()){
     const [x,y,z,rz,rx,ry]=channels.slice(i*6,i*6+6),k=Math.PI/180;
@@ -39,5 +46,6 @@ for(const row of rows){
   for(const i of keep)for(const v of positions[i].toArray()){buffer.writeInt16LE(Math.round(v*1000),offset);offset+=2}
 }
 const clip={frames,seconds,joints:keep.map(i=>names[i]),points:buffer.toString('base64')};
-await writeFile('src/missions/clip.json',JSON.stringify(clip));
+// 新实录可指定单独的输出文件，保留最初一段的默认路径。
+await writeFile(process.argv[3]??'src/missions/clip.json',JSON.stringify(clip));
 console.log(frames,seconds,clip.joints);

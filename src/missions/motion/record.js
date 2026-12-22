@@ -1,20 +1,25 @@
 import * as T from 'three';
-import clip from '../clip.json' with {type:'json'};
 
 // BVH 已离线完成父子变换。一次解码成米，避免播放时解码轨迹、计算夹角反复分配向量。
 export const bones=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[3,7],[7,8],[8,9],[0,10],[10,11],[11,12],[0,13],[13,14],[14,15]];
 export const probes=[1,4,5,7,8,10,11,13,14];
 export const names=['胸部','左上臂','左前臂','右上臂','右前臂','左大腿','左小腿','右大腿','右小腿'];
-const bytes=Uint8Array.from(atob(clip.points),c=>c.charCodeAt(0));
-const raw=new DataView(bytes.buffer);
-export const frames=Array.from({length:clip.frames},(_,f)=>clip.joints.map((_,j)=>{
-  const offset=(f*clip.joints.length+j)*6;
-  return new T.Vector3(...[0,2,4].map(i=>raw.getInt16(offset+i,true)/1000));
-}));
-export const interval=clip.seconds;
-// 498 帧中有 316 帧与上一帧完全相同。仅填补不超过 100 ms 的短间隔，
+export const interval=1/60;
+export function decode(clip){
+  const bytes=Uint8Array.from(atob(clip.points),c=>c.charCodeAt(0)),raw=new DataView(bytes.buffer);
+  // 导出器将帧间隔保留七位小数。拒绝误导入其他帧率，以免跳转、速度和曲线出现时间偏移。
+  if(Math.abs(interval-clip.seconds)>1e-6||clip.joints.length!==16||bytes.length!==clip.frames*16*6){
+    throw new Error('动捕数据与 60 Hz、16 骨点的回放格式不匹配');
+  }
+  return Array.from({length:clip.frames},(_,f)=>clip.joints.map((_,j)=>{
+    const offset=(f*clip.joints.length+j)*6;
+    return new T.Vector3(...[0,2,4].map(i=>raw.getInt16(offset+i,true)/1000));
+  }));
+}
+
+// 逐段处理完全重复的骨架，不跨文件补间。仅填补不超过 100 ms 的短间隔，
 // 较长停顿可能是静止或丢帧，保留原记录，末帧也不向开头插值。
-function interpolate(source){
+export function interpolate(source){
   const result=source.slice(),maxGap=Math.round(.1/interval);
   let last=0;
   for(let i=1;i<source.length;i++){
@@ -38,11 +43,9 @@ function interpolate(source){
   }
   return result;
 }
-export const smooth=interpolate(frames);
-export const sample=i=>smooth[Math.floor(i)%smooth.length];
 
 // 倾角以竖直向上为零，屈曲角以肢体伸直为零。两者的参考方向不同，不能互相替代。
-export function measure(probe,source=frames){
+export function measure(probe,source){
   const [a,b]=bones[probes[probe]],up=new T.Vector3(0,1,0);
   const start=probe?bones[probes[probe%2?probe:probe-1]][0]:0;
   const vector=(points,j)=>new T.Vector3().subVectors(points[j+1],points[j]);

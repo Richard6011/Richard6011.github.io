@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {rover,scout} from '../missions/vehicles.js';
 import {mannequin} from '../missions/motion/rig.js';
-import {interval,sample} from '../missions/motion/record.js';
+import {exhibitPose} from '../missions/motion/takes.js';
 import {buildCar} from '../missions/ball-car.js';
 import { Shapes } from './shapes.js';
 import { places } from '../data.js';
@@ -12,11 +12,11 @@ function wearable(parent,updates){
   const model=mannequin(parent);
   let last=-1;
   updates.push(t=>{
-    const tick=Math.floor(t/(3*interval));
+    const tick=Math.floor(t*20);
     if(tick===last)return;
-    last=tick;model.pose(sample(tick*3));
+    last=tick;model.pose(exhibitPose(tick/20));
   });
-  model.pose(sample(0));
+  model.pose(exhibitPose(0));
   return model.root;
 }
 // 漫游展台与赛场共用实物模型。只在广场放大比例，网页内的车道尺寸和动力学不受影响。
@@ -64,7 +64,7 @@ export function exhibits(scene,texture,updates){
     groundShade(group,0,.014,0,3.7,3.5,.95);
     const model=p.id==='ws63'?wearable(group,updates):exhibitCar(group,p.id,updates);
     if(p.id==='ws63')model.scale.setScalar(1.29);
-    if(model)updates.push(t=>model.rotation.y=(p.id==='aic'?-.46:p.id==='ws63'?Math.PI:.12)+.29*Math.sin(t*.7));
+    if(model)updates.push(t=>model.rotation.y=(p.id==='aic'?-.46:p.id==='ws63'?1.03:.12)+.29*Math.sin(t*.7));
   }
   shells.finish();
 }

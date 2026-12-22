@@ -79,7 +79,26 @@
 .probe-pin:after{content:"";width:clamp(22px,4vw,66px);height:1px;background:#ffca5b;order:-1;margin-right:7px}
 .probe-pin.left{transform:translate(calc(-100% + 6px),-50%);flex-direction:row-reverse;background:linear-gradient(270deg,transparent 10%,#0b1c2ccc 35%);padding:0 0 0 7px}
 .probe-pin.left:after{margin:0 0 0 7px}
+/* 录制和书签分别控制整条时间轴与片内跳转。小屏也能不滚动就切换片段。 */
+#mission .take-head{margin:2px 0 12px}
+#mission .take-head h2{margin:0}
+#mission .take-head .sequence{font-size:12px;padding:5px 9px;border:1px solid var(--stroke);color:var(--mint)}
+.takes,.bookmarks{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#mission .takes button,#mission .bookmarks button{display:grid;text-align:left;justify-content:stretch;gap:5px;padding:10px 13px;border:1px solid var(--stroke)}
+.takes span,.bookmarks span{font:12px Consolas,"Microsoft YaHei",sans-serif;color:#abc7dc}
+#mission .takes [aria-pressed=true]{border-color:var(--mint)}
+.bookmarks{grid-template-columns:repeat(5,1fr);margin:11px 0 6px;gap:3px}
+#mission .bookmarks button{padding:6px 0;text-align:center;font-size:12px;border-color:transparent}
+#mission .bookmarks [aria-pressed=true]{color:#ffce75;background:#3a3430}
+#mission .bookmarks [aria-pressed=true] span{color:#ffce75}
+.take-caption{left:26px;top:72px;pointer-events:none;color:#eefcff}
+.take-caption b,.take-caption span{display:block;text-shadow:0 1px 4px #05111c}
+.take-caption b{font-size:18px;letter-spacing:.06em}
+.take-caption span{margin-top:7px;font-size:13px;color:#79e6da;font-variant-numeric:tabular-nums}
+@media(max-width:1160px),(max-height:620px){.take-caption{display:none}}
 .motion-modes{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
+#mission .motion-modes .choices{margin-bottom:0}
+#mission .motion-modes+label{margin-top:10px}
 #mission .motion-modes button{padding:8px 3px;font-size:clamp(12px,1vw,14px)}
 #mission .channels .choices{display:grid;grid-template-columns:repeat(3,1fr)}
 #mission .row .trail{color:var(--mint);font-size:12px;padding:5px 9px;border:1px solid var(--stroke)}
