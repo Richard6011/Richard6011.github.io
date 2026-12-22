@@ -43,9 +43,3 @@ export function renderHeat(canvas,values,rows){
     c.fillText(floor+'F  '+mean.toFixed(1)+' °C',401,48*i+31);
   });
 }
-
-// 刻度从左下起顺时针跨 270°，指针在局部 +Y 方向。避开 ±π 的跳变，按刻线分辨率取整。
-export function gauge(angle,limit,tick){
-  const sweep=135-Math.atan2(Math.sin(angle),Math.cos(angle))*180/Math.PI;
-  return {sweep,value:sweep<0||sweep>270?null:Math.round(sweep/270*limit/tick)*tick};
-}

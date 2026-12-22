@@ -1,148 +1,100 @@
 import * as T from 'three';
-import {Shapes} from '../world/shapes.js';
-import clip from './clip.json';
-import {studio,finishStage,setText,select,choices,control} from './stage.js';
+import {setText,select,choices,control} from './stage.js';
+import {frames,smooth,interval,names,measure} from './motion/record.js';
+import {mannequin,skeleton} from './motion/rig.js';
+import {motionStage} from './motion/studio.js';
+import {motionPlot} from './motion/plot.js';
 
-// BVH 已离线做过父子变换，展示时只需按小端序解码毫米坐标。九段肢体与躯干来自同一帧。
-const bytes=Uint8Array.from(atob(clip.points),c=>c.charCodeAt(0));
-const raw=new DataView(bytes.buffer);
-const bones=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[3,7],[7,8],[8,9],[0,10],[10,11],[11,12],[0,13],[13,14],[14,15]];
-const probes=[1,4,5,7,8,10,11,13,14];
-const axis=new T.Vector3(0,1,0);
-const read=(frame,j)=>new T.Vector3(...[0,2,4].map(i=>raw.getInt16((frame*clip.joints.length+j)*6+i,true)/1000));
-function motionStage(scene){
-  studio(scene,2.4,0x0b162d);
-  const s=new Shapes(scene);
-  s.tube(0x121f3a,0,-.087,0,1.72,.127);
-  for(const r of [.49,.96,1.57])s.ring(r>1?0x57e6f1:0x32647a,0,-.014,0,r);
-  for(let i=0;i<60;i++){
-    const a=i*Math.PI/30;
-    s.box(0x5bd9f3,1.4*Math.sin(a),-.018,1.4*Math.cos(a),.012,.005,i%5?.053:.143,[0,a,0],true);
-  }
-  for(let i=-8;i<=8;i++){
-    const a=i*.158,h=1.58+.48*Math.cos(a*3);
-    s.box(0x193251,1.64*Math.sin(a),h/2,1.64*Math.cos(a),.089,h,.053,[0,a,0]);
-    s.box(i%2?0x74d6fe:0x647ef5,1.64*Math.sin(a),h,1.64*Math.cos(a),.092,.021,.06,null,true);
-  }
-  finishStage(s);
-}
-function skeleton(scene){
-  const sphere=new T.SphereGeometry(1,18,12),cylinder=new T.CylinderGeometry(.8,1,1,12);
-  const joints=clip.joints.map((_,i)=>{
-    const m=new T.Mesh(sphere,new T.MeshStandardMaterial({color:0x254763}));
-    m.scale.setScalar(i===0?.091:.047);scene.add(m);return m;
-  });
-  const segments=bones.map(()=>{
-    const m=new T.Mesh(cylinder,new T.MeshStandardMaterial({color:0xb5cfe2}));scene.add(m);return m;
-  });
-  // 胸部参考和四肢八路 IMU。按佩戴照片增加环形绑带、板座、芯片和状态灯。
-  const devices=probes.map((bone,i)=>{
-    const s=new Shapes(scene);
-    const radius=bone<3?.102:bone===10||bone===13?.069:.045;
-    const z=-radius-.009;
-    s.tube(0x10202f,0,0,0,radius*1.08,.042);
-    s.soft(0x142539,0,0,z,.079,.064,.024);
-    s.box(0x12827e,0,0,z-.014,.067,.05,.004);
-    s.box(0x152131,0,0,z-.019,.027,.028,.008);
-    for(const k of [-1,1])for(let n=-2;n<=2;n++)s.box(0xfbbf5b,.026*k,n*.009,z-.018,.007,.004,.003);
-    const led=new T.Mesh(new T.BoxGeometry(.056,.009,.004),new T.MeshBasicMaterial());
-    led.position.set(0,.024,z-.018);s.node.add(led);
-    const device=s.finish();device.userData={led,index:i};return device;
-  });
-  const head=new T.Mesh(sphere,new T.MeshStandardMaterial({color:0xd8e6f7}));
-  head.scale.set(.112,.138,.11);scene.add(head);
-  const trail=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffbf53}));
-  const attr=new T.BufferAttribute(new Float32Array(3*50),3);trail.geometry.setAttribute('position',attr);
-  trail.frustumCulled=false;scene.add(trail);
-  function pose(frame,probe){
-    joints.forEach((m,i)=>m.position.copy(read(frame,i)));
-    head.position.copy(joints[3].position);head.position.y+=.157;
-    bones.forEach(([a,b],i)=>{
-      const p=joints[a].position,q=joints[b].position,vector=q.clone().sub(p),m=segments[i];
-      m.position.lerpVectors(p,q,.5);
-      const r=i<3?.102:i===9||i===12?.069:.045;
-      m.scale.set(r,vector.length(),r);m.quaternion.setFromUnitVectors(axis,vector.normalize());
-      m.material.color.setHex(i===probes[probe]?0xffac35:0xbacee1);
-      const index=probes.indexOf(i);
-      if(index>=0){
-        const device=devices[index];device.position.copy(m.position);
-        // 只有骨点位置，没有绕骨轴的扭转实录。以朝前方向为绑带参考，避免垂直向下时四元数翻面。
-        const lateral=new T.Vector3().crossVectors(vector,new T.Vector3(0,0,1));
-        if(lateral.lengthSq()<1e-6)lateral.set(1,0,0);
-        lateral.normalize();
-        device.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(lateral,vector,new T.Vector3().crossVectors(lateral,vector)));
-        device.userData.led.material.color.setHex(index===probe?0xff822d:0x21e2ee);
-      }
-    });
-    const count=Math.min(50,frame+1),end=bones[probes[probe]][1];
-    for(let j=0;j<count;j++)read(frame-j,end).toArray(attr.array,j*3);
-    attr.needsUpdate=true;trail.geometry.setDrawRange(0,count);
-  }
-  return {devices,segments,pose};
-}
 export function capture(ui){
   const {scene,root,$,aside,play,redraw}=ui;
-  motionStage(scene);
-  const {devices,segments,pose}=skeleton(scene);
-  let cursor=0,speed=1,probe=4,dirty=true;
-  const names=['胸部','左上臂','左前臂','右上臂','右前臂','左大腿','左小腿','右大腿','右小腿'];
-  aside.innerHTML=`<small>WS63　/　实录回放</small><h2>人体动捕</h2>
-    <p>2026.07.18　·　498 帧　·　60 Hz</p>
-    ${control('回放帧',1,clip.frames,1,1,'frame')}
-    <div class="row"><b>选择身体部位</b><span>点击发光节点</span></div>
-    ${choices('joint',names)}
-    <strong class="segment"></strong><canvas class="pose-chart" width="600" height="198" aria-label="所选骨段与竖直方向的夹角变化"></canvas>
-    <div class="telemetry"><strong class="motion-rate"></strong><p class="channel"></p></div>
-    <p>从实录 BVH 读取骨段两端坐标。曲线为骨段与竖直向上的夹角，黄线为末端近 50 帧轨迹。相邻帧的骨段方向夹角乘以 60 得到方向变化率，不含绕自身轴线的扭转。</p>
-    <p>四肢各由一块 WS63 通过 CD4053 分时读取两颗 BNO085，加上胸部参考共九路。头部、绑带朝向和板座为示意。</p>`;
+  const stage=motionStage(scene),models=[mannequin(scene),skeleton(scene)];
+  let cursor=0,speed=1,probe=4,dirty=true,mode=0,source=smooth,series;
+  const pin=document.createElement('div'),point=new T.Vector3();
+  pin.className='probe-pin';$('.arena').append(pin);
+  aside.innerHTML=`<small>WS63　/　2026.07.18　·　60 Hz</small><h2>人体动捕</h2>
+    <div class="motion-modes">${choices('suit',['穿戴模型','骨架透视'])}${choices('sampling',['补间','原帧'])}</div>
+    ${control('回放帧',1,frames.length,1,1,'frame')}
+    <div class="row"><b>九路传感器</b><button class="trail" aria-pressed="true">末端轨迹</button></div>
+    <div class="channels">${choices('joint',names)}</div>
+    <div class="row"><strong class="segment"></strong><span class="flexion"></span></div>
+    <canvas class="pose-chart" width="600" height="226" aria-label="青线为骨段倾角，紫线为关节屈曲角。点击跳转至对应帧"></canvas>
+    <div class="row"><b class="channel"></b><span>点击曲线跳转</span></div>
+    <div class="telemetry"><strong class="motion-rate"></strong><p class="motion-tip"></p></div>
+    <details><summary>数据来源与角度计算</summary>
+    <p>实录中有 316 帧与前一帧完全相同。补间模式按骨段方向和长度填补 100 ms 以内的短间隔，曲线和速度跟随切换。选择原帧可逐帧核对 BVH。</p>
+    <p>回放来自 BVH 的 16 个骨点。青线是骨段与竖直向上的夹角，紫线是相邻两段的夹角，手臂或腿伸直时为 0°。黄线保留末端最近 50 帧。</p>
+    <p>相邻帧的方向夹角除以帧间隔得到方向变化率。记录不含绕轴扭转，头部、手脚朝向、衣物和绑带按合照与肩线近似。</p></details>
+    <details><summary>佩戴实拍与采集链路</summary>
+    <img loading="lazy" class="suit-photo" src="./assets/gallery/motion.webp" alt="现场穿戴胸带、四肢绑带和控制盒">
+    <p>四肢各由一块 WS63 通过 CD4053 分时读取两颗 BNO085，加上胸部参考共九路。点击肢体，再用近景跟随对应节点。</p></details>`;
   $('.local-controls').innerHTML='<button class="prev">上一帧</button><button class="next">下一帧</button><button class="speed">1×</button>';
-  const c=$('.pose-chart').getContext('2d'),slider=$('[data-input="frame"]');
-  const angles=probes.map(i=>Array.from({length:clip.frames},(_,f)=>{
-    const [a,b]=bones[i];return read(f,b).sub(read(f,a)).angleTo(axis)*180/Math.PI;
-  }));
+  const slider=$('[data-input="frame"]'),trail=$('.trail');
   function seek(index){
-    cursor=T.MathUtils.clamp(index,0,clip.frames-1);dirty=true;play(false);
+    cursor=T.MathUtils.clamp(index,0,frames.length-1);dirty=true;play(false);
   }
-  function choose(i){probe=i;select(root,'joint',probe);dirty=true;redraw()}
-  choose(probe);
+  const plot=motionPlot($('.pose-chart'),seek);
+  function choose(i){
+    probe=i;series=measure(i,source);select(root,'joint',probe);
+    setText($('.channel'),!probe?'胸部参考 · 单路':names[i][0]+(i<=4?'臂':'腿')+' · '+(i%2?'近端':'远端')+' IMU');
+    dirty=true;redraw();
+  }
+  function display(index){
+    mode=index;select(root,'suit',mode);
+    models.forEach((m,i)=>m.root.visible=i===mode);
+    setText($('.hud-note'),mode?'16 个实录骨点　·　点击骨段查看':'点击肢体选取传感器　·　拖动旋转');
+    dirty=true;redraw();
+  }
+  function sampling(index){
+    source=index?frames:smooth;select(root,'sampling',index);choose(probe);
+  }
+  sampling(0);display(0);
+  root.querySelectorAll('[data-sampling]').forEach(b=>b.onclick=()=>sampling(+b.dataset.sampling));
   $('.prev').onclick=()=>seek(Math.floor(cursor)-1);
   $('.next').onclick=()=>seek(Math.floor(cursor)+1);
   $('.speed').onclick=e=>{speed=speed===1?.25:speed===.25?.5:1;e.target.textContent=speed+'×'};
   slider.oninput=()=>seek(+slider.value-1);
+  trail.onclick=()=>{trail.ariaPressed=String(trail.ariaPressed!=='true');dirty=true;redraw()};
   root.querySelectorAll('[data-joint]').forEach(b=>b.onclick=()=>choose(+b.dataset.joint));
+  root.querySelectorAll('[data-suit]').forEach(b=>b.onclick=()=>display(+b.dataset.suit));
   return {
     auto:true,reset:()=>seek(0),startLabel:'播放',
     pick(ray){
-      const hit=ray.intersectObjects([...devices,...segments],true)[0]?.object;
-      if(!hit)return;
-      const i=hit.parent.userData.index??probes.indexOf(segments.indexOf(hit));
-      if(i>=0)choose(i);
+      // 只拾取可见层，避免透视模式中被隐藏的衣物截住射线。
+      let hit=ray.intersectObjects(models[mode].body,true)[0]?.object;
+      while(hit&&hit.userData.index==null)hit=hit.parent;
+      if(hit?.userData.index>=0)choose(hit.userData.index);
     },
     update(dt){
-      if(dt)cursor=(cursor+dt*speed/clip.seconds)%clip.frames;
+      if(dt)cursor=(cursor+dt*speed/interval)%frames.length;
       if(!dirty&&!dt)return false;
       dirty=false;
-      const f=Math.floor(cursor),data=angles[probe];
-      pose(f,probe);slider.value=f+1;
-      setText($('[data-value="frame"]'),(f+1)+' / '+clip.frames);
-      const [a,b]=bones[probes[probe]],prev=Math.max(0,f-1);
-      const rate=read(f,b).sub(read(f,a)).angleTo(read(prev,b).sub(read(prev,a)))*180/Math.PI/clip.seconds;
-      const tipSpeed=read(f,b).distanceTo(read(prev,b))/clip.seconds;
+      const f=Math.floor(cursor),{rate,speed:tipSpeed,tilt,flex}=series[f];
+      models[mode].pose(source[f],probe);stage(source,f,probe,trail.ariaPressed==='true');
+      slider.value=f+1;
+      setText($('[data-value="frame"]'),(f+1)+' / '+frames.length);
       setText($('.motion-rate'),f?'方向变化 '+rate.toFixed(1)+' °/s　末端 '+tipSpeed.toFixed(2)+' m/s':'首帧 · 等待下一帧');
-      setText($('.channel'),probe===0?'胸部参考 · 单路姿态':names[probe].slice(0,1)+(probe<=4?'臂':'腿')+'节点 · '+(probe%2?'近端':'远端')+'传感器');
-      setText($('.segment'),names[probe]+'　'+data[f].toFixed(1)+'°');
-      setText($('.scene-tag'),'BVH　/　'+(f*clip.seconds).toFixed(2)+' s');
-      setText($('.hud-note'),names[probe]+'　·　拖动旋转观察');
-      c.fillStyle='#051324';c.fillRect(0,0,600,198);
-      c.strokeStyle='#2c536b';c.lineWidth=1;
-      for(let i=0;i<9;i++){c.beginPath();c.moveTo(i*75,0);c.lineTo(i*75,198);c.stroke()}
-      c.beginPath();c.strokeStyle='#54e3d0';c.lineWidth=3;
-      data.forEach((a,i)=>c.lineTo(i*600/(clip.frames-1),190-a));c.stroke();
-      c.fillStyle='#ffd070';c.fillRect(f*600/(clip.frames-1),0,3,198);return true;
+      setText($('.motion-tip'),!probe?'以脊柱中段为躯干参考。':'同时对照'+(probe<=4?'上臂与前臂，区分抬臂和屈肘。':'大腿与小腿，区分抬腿和屈膝。'));
+      setText($('.segment'),names[probe]+'倾角 '+tilt.toFixed(1)+'°');
+      setText($('.flexion'),flex==null?'':(probe<=4?'屈肘 ':'屈膝 ')+flex.toFixed(1)+'°');
+      setText($('.scene-tag'),(source===frames?'原帧':'补间')+'　/　'+(f*interval).toFixed(2)+' s');
+      setText(pin,names[probe]+'　'+tilt.toFixed(1)+'°');
+      plot(series,f);return true;
+    },
+    overlay(camera){
+      point.copy(models[mode].anchors[probe]).project(camera);
+      pin.hidden=Math.abs(point.x)>.96||Math.abs(point.y)>.94||Math.abs(point.z)>1;
+      // 向外侧引出文字，接近屏幕边缘才折返。近景的投影在原点，固定一边避免浮点噪声造成闪烁。
+      const margin=270/$('.arena').clientWidth;
+      pin.classList.toggle('left',ui.view!==1&&(point.x>1-margin||point.x<0&&point.x>margin-1));
+      pin.style.left=(1+point.x)*50+'%';pin.style.top=(1-point.y)*50+'%';
     },
     shot(view,aspect){
-      if(view===1)return {focus:devices[probe].position.toArray(),distance:1.59,yaw:2.69,pitch:.14};
-      return {focus:[0,.88,0],distance:(view===2?4.9:3.45)*Math.max(1,.72/aspect),yaw:2.72,pitch:.16};
+      if(view===1){
+        // 镜头跟随选中板座，无需骨点位于世界原点。近景保留腕部或膝部周围的参照。
+        const focus=models[mode].anchors[probe].toArray();
+        return {focus,distance:(mode?.98:.77)*Math.max(1,.87/aspect),yaw:Math.PI+([1,2,5,6].includes(probe)?.34:-.34),pitch:.16};
+      }
+      return {focus:[0,.81,0],distance:(view===2?3.9:3.22)*Math.max(1,.67/aspect),yaw:2.81,pitch:.145};
     }
   };
 }

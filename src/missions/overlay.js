@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {plates,towers} from './community.js';
+import {face,counter} from './dials/station.js';
 import {signalAt,facingBack} from './route.js';
 import {matchBuilding} from '../logic.js';
 
@@ -24,7 +25,10 @@ function targets(s,floor,temperature,humidity,record,center){
     case 5:return [s.branch?[-1.45,.31,-.51,.24,.24,'禁止左转']:[-1.71,.31,-.26,.24,.24,'禁止直行']];
     case 6:return second?person(-.948,-.608,3):person(-.851,-.952,3);
     case 8:return s.wait<1.1?person(-.56,.09,3,true):[[-.107,.519,1.237,.63,.203,light]];
-    case 10:return [[-.923,.282,1.33,.199,.195,temperature+' ℃'],[-.671,.282,1.33,.199,.195,humidity+' %'],[-.797,.104,1.28,.36,.088,'235.1 kWh']];
+    case 10:return [
+      [counter.x,counter.y,counter.z,counter.w,counter.h,'235.1 kWh'],
+      [face.x,face.y,face.z,face.r*2.11,face.r*2.11,(temperature??'—')+' ℃  '+(humidity??'—')+' %RH']
+    ];
     case 12:return !floor?[]:[[-1.283,.096+(floor-1)*.084,1.01,.295,.066,'热区 · '+floor+' F']];
     case 13:return person(-1.192,.178,2,true);
     case 15:return [plate(0)];

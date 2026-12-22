@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {Shapes} from '../world/shapes.js';
+import {pivot,lens} from './ball-chassis.js';
 import {buildCar} from './ball-car.js';
 import {studio,decal,finishStage,control,select,choices,setText} from './stage.js';
 import {newBall,integrate,axisDistance,projectBall,trackAt,lap,requirements} from './balance-logic.js';
@@ -104,7 +105,7 @@ export function balance(ui){
       if(dt){integrate(s,dt*rate,gain,delay/1000);if(s.done)play(false)}
       const [x,z,yaw]=trackAt(s.d);
       car.node.position.set(x,.002,z);car.node.rotation.y=yaw;
-      car.tilt(s.angle);
+      car.tilt(s.angle);car.update(s);
       car.ball.position.set(.125+s.x/100,.0076,0);car.aim.position.set(.125+s.goal/100,.0059,.017);
       setText($('[data-value="delay"]'),delay+' ms');
       const f=s.filter;
@@ -121,11 +122,15 @@ export function balance(ui){
       if(dt||!s.t)trace($('.plot'),s);return dt>0;
     },
     shot(view,aspect){
+      if(view===0&&mode===0){
+        // 静止折返只需看车架和梁角，俯视图仍可切回完整赛道。
+        return {focus:[-.75,.178,-.50],distance:.89*Math.max(1,1.12/aspect),yaw:.68,pitch:.29};
+      }
       if(view===1){
         // 装在车上的相机俯看凹槽，取局部 +Z 的微小偏移固定左右方向。
-        const eye=car.node.localToWorld(new T.Vector3(0,.278,.018));
-        const look=car.node.localToWorld(new T.Vector3(0,.132,0));
-        return {eye,look,fov:2*Math.atan(.148/(.147*aspect))*180/Math.PI};
+        const eye=car.node.localToWorld(new T.Vector3(0,lens-.008,.018));
+        const look=car.node.localToWorld(new T.Vector3(0,pivot,0));
+        return {eye,look,fov:2*Math.atan(.178/(eye.distanceTo(look)*aspect))*180/Math.PI};
       }
       return {distance:(view===2?2.9:3.31)*Math.max(1,1.55/aspect),pitch:.95,yaw:.19};
     }

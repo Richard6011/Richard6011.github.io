@@ -1,23 +1,23 @@
 import * as T from 'three';
 import {rover,scout} from '../missions/vehicles.js';
+import {mannequin} from '../missions/motion/rig.js';
+import {interval,sample} from '../missions/motion/record.js';
 import {buildCar} from '../missions/ball-car.js';
 import { Shapes } from './shapes.js';
 import { places } from '../data.js';
 import {rail,carriage} from './transit.js';
 const steel=0x223346, ivory=0xfff3cd, orange=0xf86828, glass=0x0b2232;
-function skeleton(root){
-  const s=new Shapes(root),cyan=0x89f5fa;
-  const connect=(a,b)=>{s.beam(ivory,a,b,.048);s.orb(cyan,...b,.082,.082,.082,true)};
-  connect([0,.95,0],[0,1.6,0]);
-  s.orb(steel,0,1.85,0,.18,.22,.17);
-  s.soft(cyan,0,1.86,.127,.28,.08,.1,null,true);
-  for(const k of [-1,1]){
-    const hip=[.16*k,.95,0], knee=[.23*k,.51,.06], shoulder=[.31*k,1.54,0],elbow=[.62*k,1.54+k*.22,.06];
-    connect([0,.95,0],hip);connect(hip,knee);connect(knee,[.28*k,.1,0]);
-    connect([0,1.55,0],shoulder);connect(shoulder,elbow);connect(elbow,[.82*k,1.55+k*.57,.12]);
-  }
-  s.ring(0x94efff,0,1.12,-.42,1.24,[0,0,0]);
-  return s.finish();
+// 广场展台也用同一段动捕实录。每隔三个采样点更新一次，避免远景反复计算同一姿态。
+function wearable(parent,updates){
+  const model=mannequin(parent);
+  let last=-1;
+  updates.push(t=>{
+    const tick=Math.floor(t/(3*interval));
+    if(tick===last)return;
+    last=tick;model.pose(sample(tick*3));
+  });
+  model.pose(sample(0));
+  return model.root;
 }
 // 漫游展台与赛场共用实物模型。只在广场放大比例，网页内的车道尺寸和动力学不受影响。
 function exhibitCar(parent,id,updates){
@@ -26,7 +26,10 @@ function exhibitCar(parent,id,updates){
     model.node.scale.setScalar(8.7);
     updates.push(t=>{
       model.tilt(.084*Math.sin(t*1.5));
-      model.ball.position.set(.125+.092*Math.sin(t*1.5),.0076,0);
+      const x=9.2*Math.sin(t*1.5);
+      model.ball.position.set(.125+x/100,.0076,0);
+      model.aim.position.set(.125,.0059,.017);
+      model.update({t,d:0,x,goal:0});
     });
     return model.node;
   }
@@ -59,9 +62,9 @@ export function exhibits(scene,texture,updates){
     const group=new T.Group();scene.add(group);group.position.set(x,.2,z);group.rotation.y=-p.angle;
     groundShade(scene,x-.28,.025,z+.25,7.5,6.35,.91);
     groundShade(group,0,.014,0,3.7,3.5,.95);
-    const model=p.id==='ws63'?skeleton(group):exhibitCar(group,p.id,updates);
+    const model=p.id==='ws63'?wearable(group,updates):exhibitCar(group,p.id,updates);
     if(p.id==='ws63')model.scale.setScalar(1.29);
-    if(model)updates.push(t=>model.rotation.y=(p.id==='aic'?-.46:.12)+.29*Math.sin(t*.7));
+    if(model)updates.push(t=>model.rotation.y=(p.id==='aic'?-.46:p.id==='ws63'?Math.PI:.12)+.29*Math.sin(t*.7));
   }
   shells.finish();
 }

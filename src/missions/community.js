@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {station} from './dials/station.js';
 import {Shapes} from '../world/shapes.js';
 import {studio,finishStage,decal,shadow} from './stage.js';
 import {rover} from './vehicles.js';
@@ -190,22 +191,7 @@ export function field(scene){
   for(const {z,name,color,count} of towers)building(s,.51,z,name,half,color,count);
   const hotspot=building(s,-1.148,1.01,'D 楼',-half,0x976c55,0,true);
   const lights=[signal(scene,-.302,-1.71,half),signal(scene,-.107,1.292,Math.PI)];
-  s.box(0xeec891,-.797,.217,1.141,.57,.403,.253);
-  s.box(0x526675,-.797,.428,1.141,.597,.037,.294);
-  const needles=[];
-  for(const k of [-1,1]){
-    s.tube(dark,-.797+k*.126,.28,1.287,.103,.049,axis);
-    s.tube(white,-.797+k*.126,.28,1.314,.094,.011,axis);
-    const x=-.797+k*.126;
-    for(let i=-10;i<=10;i++){
-      const a=i*Math.PI*.075;
-      s.box(dark,x-.076*Math.sin(a),.28+.076*Math.cos(a),1.321,.002,.01+(i%5===0?.007:0),.001,[0,0,a]);
-    }
-    s.tube(dark,x,.28,1.332,.007,.008,axis);
-    const hand=new T.Mesh(new T.BoxGeometry(.005,.071,.004).translate(0,.0355,0),new T.MeshBasicMaterial({color:0xe5451d}));
-    hand.position.set(x,.28,1.326);scene.add(hand);needles.push(hand);
-  }
-  decal(s.node,'235.1 kWh',{x:-.797,y:.104,z:1.277,width:.355,height:.084,bg:'#172635',color:'#74ffd9'});
+  const needles=station(scene,s);
   const sign=new Shapes(scene);
   sign.tube(dark,0,.142,0,.012,.286);
   sign.tube(teal,0,.015,0,.068,.027);sign.tube(0xfb3224,0,.298,0,.112,.024,axis);

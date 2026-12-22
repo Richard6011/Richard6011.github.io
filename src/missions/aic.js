@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {heatFrame,hotFloors,renderHeat,gauge} from './thermal.js';
+import {meterPanel} from './dials/inspector.js';
+import {heatFrame,hotFloors,renderHeat} from './thermal.js';
 import {field,plates,towers} from './community.js';
 import {patrol,signalAt,facingBack} from './route.js';
 import {bikes,parkingScan} from './parking.js';
@@ -44,10 +45,11 @@ export function community(ui){
   const annotate=optics(root);
   const fallen=bikes.map(b=>b.down);
   let record=null;
-  let run,rate=1,previous=-1,layer='light',floor=2,peak=38,hot=2,noise=0,temperature=26,humidity=54;
+  let run,rate=1,previous=-1,layer='light',floor=2,peak=38,hot=2,noise=0;
   aside.innerHTML=`<small>AIC　/　智慧社区</small><h2>社区巡检</h2>
     <div class="feature"><button class="jump-fire">${icon('locate')} 火点识别分解</button>
-      <button class="jump-bike">${icon('play')} 扫停车区</button></div>
+      <button class="jump-bike">${icon('play')} 扫停车区</button>
+      <button class="jump-meter">双针读表</button></div>
     <div class="row"><b>禁行牌位置</b><span>换线从起点出发</span></div>
     ${choices('branch',['禁止直行 · A','禁止左转 · B'])}
     <div class="row"><b>巡检航点</b><span class="coord"></span></div>
@@ -81,8 +83,7 @@ export function community(ui){
         <div class="heat-input">${control('热源高度',1,6,.25,2,'heat')}${control('热源温度',22,45,1,38,'peak')}
           <canvas width="560" height="288" aria-label="热区重心和各层均温"></canvas><strong class="hot-result"></strong>
           <p>模拟 32 × 24 热图。白框表示楼面分层。忽略楼外和孤立的热像素，按四邻域连通热斑重心归层，且层均温达到 25 ℃ 才确认。</p></div>
-        <div class="meter-input">${control('温度指针',0,50,1,26,'temp')}${control('湿度指针',0,100,2,54,'rh')}<strong class="gauge-result"></strong>
-          <p>从指针角度反算 270° 刻度，温度按 1 ℃、湿度按 2% 取整。数显示例按固定一位小数解析，2351 → 235.1 kWh。</p></div>
+        <div class="meter-input"></div>
         <button class="show-light">切换信号灯输入</button>
       </section>
     </div>`;
@@ -169,8 +170,12 @@ export function community(ui){
   $('[data-input="heat"]').oninput=e=>{floor=+e.target.value;heat()};
   $('[data-input="peak"]').oninput=e=>{peak=+e.target.value;heat()};
   $('[data-input="noise"]').oninput=e=>{noise=+e.target.value;record=null;redraw()};
-  $('[data-input="temp"]').oninput=e=>{temperature=+e.target.value;redraw()};
-  $('[data-input="rh"]').oninput=e=>{humidity=+e.target.value;redraw()};
+  const meter=meterPanel($('.meter-input'),model.needles,redraw);
+  $('.jump-meter').onclick=()=>{
+    jump(run.state.points.findIndex(p=>p.kind==='meter'));setView(1);
+    // 同一任务在两条线路的序号不同，始终从当前路线查找。
+    requestAnimationFrame(()=>{aside.scrollTop=$('.inspector').offsetTop-aside.offsetTop-12});
+  };
   function info(point){
     const {key,kind}=point;
     $('.heat-input').hidden=kind!=='heat';
@@ -184,7 +189,7 @@ export function community(ui){
       turn:['原地转向','底盘对准下一段道路，再沿规划线移动。点选地面附近的航点可以跳转。'],
       sign:['路口决策',run.state.branch?'左侧禁止通行，沿外街直行，先看 D 楼。':'前方禁止直行，左转进入 A、B 街区。'],
       heat:['热成像与楼层对齐','把热区移到两层之间，观察均温与重心的判定。'],
-      meter:['站房读表','切到车载视角，拖动指针模拟表盘变化。以左端为零，按扫过的角度换算读数。下方数显为 OCR 示例。'],
+      meter:['站房读表','选一张实拍图，沿针身读刻度，或切换到模拟调针。'],
       plate:['车牌定位','先选最靠近画面中心的车牌，裁切后送入 OCR。1 号车位示例为 '+plates[0]+'。'],
       trash:['车牌与垃圾桶','面向 2 号车位读取 '+plates[1]+'，再掉头关联四个桶的颜色、桶盖和投放物。蓝、绿开盖，红、灰关盖。'],
       end:['归位','车头朝向街道，停回起点。可换禁行牌位置重跑另一条路线。']
@@ -212,7 +217,7 @@ export function community(ui){
   return {
     vehicle:model.car,
     idle(dt){if(layer==='fire')scan.draw(dt)},
-    overlay(camera){annotate(camera,run.state,ui.view,hot,temperature,humidity,record,scan.center)},
+    overlay(camera){annotate(camera,run.state,ui.view,hot,meter.temperature,meter.humidity,record,scan.center)},
     startLabel:'开始巡检',ended:()=>run.state.done,reset:()=>change(run.state.branch),
     pick(ray){
       if(ui.view===1)return;
@@ -246,13 +251,6 @@ export function community(ui){
       if(oldLight!==mode){oldLight=mode;lamps(mode);model.lights.forEach(light=>light(mode))}
       model.hotspot.position.y=.079+(floor-1)*.084;
       setText($('[data-value="heat"]'),floor+' F');
-      setText($('[data-value="temp"]'),temperature+' ℃');
-      setText($('[data-value="rh"]'),humidity+' %');
-      model.needles.forEach((hand,i)=>hand.rotation.z=(.5-(i?humidity/100:temperature/50))*Math.PI*1.5);
-      if(point.kind==='meter'){
-        const [a,b]=model.needles.map((hand,i)=>gauge(hand.rotation.z,i?100:50,i?2:1));
-        setText($('.gauge-result'),a.sweep.toFixed(1)+'° → '+a.value+' ℃　'+b.sweep.toFixed(1)+'° → '+b.value+' %');
-      }
       model.car.position.set(s.x,.009,s.z);model.car.rotation.y=s.yaw;
       const recording=point.key===18&&facingBack(s)||point.key===19;
       if(recording){
@@ -280,10 +278,14 @@ export function community(ui){
         // 相机在车顶中轴，近处仍能看到完整的标牌、表盘和楼面底部，避免底盘遮住任务。
         const still=s.phase==='hold',second=facingBack(s);
         const kind=still?point.kind:'moving';
+        if(kind==='meter'){
+          // 车窗内同时容纳约 48 cm 的两件物料，小屏按可见宽度补偿视场角。
+          return vehicleCamera(model.car,[0,.247,.025],[0,.20,.85],Math.max(53,2*Math.atan(.70/aspect)*180/Math.PI));
+        }
         const near=kind==='heat'||kind==='fire'&&!second;
         const light=kind==='light'&&(point.key!==8||s.wait>=1.1);
-        const y=near?.422:kind==='sign'?.475:light?.466:kind==='meter'?.224:record?.066:kind==='moving'?.209:.096;
-        const fov=near?point.key===18?94:85:kind==='sign'?83:kind==='meter'?80:76;
+        const y=near?.422:kind==='sign'?.475:light?.466:record?.066:kind==='moving'?.209:.096;
+        const fov=near?point.key===18?94:85:kind==='sign'?83:76;
         let shift=kind==='heat'&&s.branch?-.26:near&&point.key===18?-.135:0;
         // 实拍两块楼牌的中心约在 32% 和 69%。沿它们之间插值，让取景滑杆也带动车载镜头。
         if(near&&point.key===17){

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {pivot,lens} from './ball-chassis.js';
 import {setText,choices,select} from './stage.js';
 
 // 标注点用模型局部坐标，随观察角度实时投影。拆解视图复用正在运行的模型，选部件不会重置赛程。
@@ -20,12 +21,14 @@ const parts={
     ['麦克纳姆轮',[.152,.053,.105],'交错斜滚子允许横向平移。停车区扫描时保持镜头朝向车辆，沿车位方向滑行。']
   ],
   ball:[
-    ['俯视相机',[0,.292,0],'横梁上的相机俯拍钢球。将候选球心投影到标尺轴线，再用 A、零点、B 分段标定。'],
-    ['滚球轨道',[0,.132,0],'白色凹槽全长 25 cm，原点位于中部，刻度间距 1 mm。'],
-    ['舵机连杆',[.116,.099,0],'舵机抬升轨道一端。实际梁角跟随限幅后的指令，角度和响应时间共同影响超调。'],
-    ['视觉主板',[-.089,.092,.056],'香橙派估计球心与速度，向平衡板发送状态，同时向接收端传送画面。'],
-    ['控制板',[-.089,.092,-.056],'平衡板负责稳球，底盘独立循迹。网页以位置和速度反馈近似控制回路。'],
-    ['显示屏',[0,.062,.121],'侧面屏幕展示调试状态。右侧曲线可对比目标切换前后的实际响应。']
+    ['俯视相机',[0,lens,0],'横梁上的相机俯拍钢球。将候选球心投影到标尺轴线，再用 A、零点、B 分段标定。'],
+    ['滚球轨道',[0,pivot,0],'白色凹槽全长 25 cm，原点位于中部，刻度间距 1 mm。'],
+    ['舵机连杆',[-.119,.136,0],'舵机抬升轨道一端。实际梁角跟随限幅后的指令，角度和响应时间共同影响超调。'],
+    ['视觉主板',[-.097,.125,-.056],'香橙派估计球心与速度，向平衡板发送状态，同时向接收端传送画面。'],
+    ['控制板',[-.097,.125,.056],'平衡板负责稳球，底盘独立循迹。网页以位置和速度反馈近似控制回路。'],
+    ['显示屏',[.021,.073,.115],'侧面屏幕展示调试状态。右侧曲线可对比目标切换前后的实际响应。'],
+    ['下层底盘',[.064,.063,0],'下层放置电源、循迹电路和驱动机构。两块黑色底板由铜柱隔开，支柱间距和遮挡处布局按视频估算。'],
+    ['循迹阵列',[.164,.015,0],'车头前伸的低位阵列对准黑线。仿真按赛道中心线推进，未采集真实探头电平。']
   ]
 };
 
@@ -34,7 +37,8 @@ export function hardware(ui,id,model){
   const specs=parts[id];
   const section=document.createElement('section');
   section.className='parts';
-  section.innerHTML='<b>部件定位 · 结构示意</b>'+choices('module',specs.map(p=>p[0]))+'<p></p>';
+  const upper=model.userData.upper;
+  section.innerHTML='<b>部件定位 · 结构示意</b>'+(upper?choices('split',['合拢车架','分层查看']):'')+choices('module',specs.map(p=>p[0]))+'<p></p>';
   aside.querySelector('h2').after(section);
   const pin=document.createElement('div');
   pin.className='part-pin';$('.arena').append(pin);
@@ -43,25 +47,34 @@ export function hardware(ui,id,model){
     index=i;select(section,'module',i);
     setText(section.querySelector('p'),specs[i][2]);setText(pin,specs[i][0]);redraw();
   }
-  section.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>choose(i));
+  // 仅在部件视角抬升上板，离开后恢复相机和钢球所在的物理坐标。
+  function split(open){
+    if(!upper)return;
+    upper.position.y=open?.092:0;
+    select(section,'split',Number(open));redraw();
+  }
+  section.querySelectorAll('[data-split]').forEach((b,i)=>b.onclick=()=>split(!!i));
+  section.querySelectorAll('[data-module]').forEach((b,i)=>b.onclick=()=>choose(i));
   choose(0);pin.hidden=section.hidden=true;
   const point=new T.Vector3();
   return {
     change(view){
       const show=view===3;section.hidden=pin.hidden=!show;
-      if(show)aside.scrollTop=0;
+      if(show)aside.scrollTop=0;else split(false);
     },
     shot(aspect){
       // 把模型暂移至赛台上方，车身原始位置由各项目下一帧恢复，避免近景被楼房和洞顶遮挡。
       model.visible=true;
       model.position.set(0,8,0);model.rotation.y=0;
-      const [height,distance,yaw]=id==='robo'?[.087,.415,.65]:id==='ball'?[.139,.78,.68]:[.13,.80,.67];
+      const lift=upper?.position.y||0;
+      const [height,distance,yaw]=id==='robo'?[.087,.415,.65]:id==='ball'?[.18+lift/2,.81+lift*1.48,.68]:[.13,.80,.67];
       const anchor=specs[index][1];
       return {focus:[anchor[0]*.27,8+height*.92+anchor[1]*.08,anchor[2]*.27],
-        distance:distance*Math.max(1,1.16/aspect),yaw:anchor[2]<0?2.47:anchor[0]<0?-.82:yaw,pitch:.45};
+        distance:distance*Math.max(1,1.16/aspect),yaw:upper&&index===6?2.79:anchor[2]<0?2.47:anchor[0]<0?-.82:yaw,pitch:upper?(index===6?.18:.28):.45};
     },
     overlay(camera){
       point.fromArray(specs[index][1]);
+      if(upper&&index<6)point.y+=upper.position.y;
       if(id==='robo'&&index===1)point.applyAxisAngle(new T.Vector3(0,1,0),model.userData.head.rotation.y);
       model.localToWorld(point).project(camera);
       pin.style.left=(1+point.x)*50+'%';pin.style.top=(1-point.y)*50+'%';
