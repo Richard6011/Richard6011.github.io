@@ -1,6 +1,6 @@
 # Levi · 云海列车
 
-[访问主页](https://richard6011.github.io/)　·　[直接进入智慧社区](https://richard6011.github.io/#aic)
+[访问主页](https://richard6011.github.io/)　·　[关于我](https://richard6011.github.io/#about)　·　[荣誉记录](https://richard6011.github.io/#awards)　·　[直接进入智慧社区](https://richard6011.github.io/#aic)
 
 首页列车和高架桥由 Three.js 实时绘制。移动指针可以调整跟车镜头，左下角切换晴空、落日和星夜。广场、鸟瞰和车窗沿用首页时段。点车身搭乘环线，或点「项目体验」直接进入智慧社区，从上方切换项目。
 
@@ -51,6 +51,7 @@
 | 目录 | 作用 |
 | --- | --- |
 | `src/main.js`、`src/cover/` | 页面切换、列车模型、天空和灯光 |
+| `src/profile.js`、`src/data.js` | 个人介绍、荣誉记录及站点信息 |
 | `src/gallery/`、`public/assets/gallery/` | 相册目录、看图交互及去除元数据的网页照片。展墙小图在 `src/world/prints/`，由构建脚本内嵌以支持离线浏览。 |
 | `src/world/` | 广场、碰撞与键鼠触屏控制、站点、环线车厢和雷达 |
 | `src/missions/` | 四个场景共用镜头与渲染生命周期，识别、导航与控制逻辑可单独测试 |

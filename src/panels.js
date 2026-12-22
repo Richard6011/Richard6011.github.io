@@ -1,3 +1,4 @@
+import { profile } from './profile.js';
 import { mountGallery } from './gallery/viewer.js';
 import { locations, places, awards, notes, stations } from './data.js';
 import { mountLab } from './lab.js';
@@ -24,9 +25,7 @@ export function createPanels({sync,goTo,home,project,fps,getGain,setGain}) {
       content.innerHTML=heading('MILESTONES','荣誉记录')+`<div class="awards">${awards.map(([year,event,track,prize,sub])=>`
         <section><small>${year}</small><div><b>${event}</b><p>${track}</p></div><strong>${prize}${sub?'<br>'+sub:''}</strong></section>`).join('')}</div>`;
     } else if(id==='about') {
-      content.innerHTML=heading('BEHIND THE JOURNEY','你好，我是 Levi。')+`<p class="intro">我喜欢给机器人做视觉。从楼牌、信号灯到路面和钢球，我关心的是机器人看见什么，以及它什么时候应该承认自己看不清。</p>
-        <div class="about-pics"><figure><img src="./assets/snow.webp" alt="暖光雪花灯"><figcaption>工作台上 · 雪花灯</figcaption></figure><figure><img src="./assets/bay.webp" alt="揽月湾日落"><figcaption>比赛之外 · 揽月湾</figcaption></figure></div>
-        <button class="secondary" data-enter="aic">试试我的视觉实验 ${icon('arrow')}</button>`;
+      content.innerHTML=profile();
     } else if(id==='map') {
       content.innerHTML=heading('STATION MAP','广场导览')+`<p>点站名直接到站，按 E 互动或看照片。按 T 搭乘环线，移动鼠标或滑动屏幕看窗外。<br>每组跳台的最高处藏着一颗星，落在台上就能收集。</p>
         <div class="floor">
@@ -79,6 +78,7 @@ export function createPanels({sync,goTo,home,project,fps,getGain,setGain}) {
         <article><small>团队项目 / 技术拆解</small><h3>${place.tip}</h3>${note.captions.map((c,i)=>`<details ${i===0?'open':''}><summary>0${i+1}　${c}</summary><p>${note.text[i]}</p></details>`).join('')}</article></div>`;
       }
     }
+    content.querySelectorAll('[data-photo]').forEach(b=>b.onclick=()=>open('gallery',b.dataset.photo));
     content.querySelectorAll('[data-project]').forEach(b=>b.onclick=()=>open(b.dataset.project));
     content.querySelectorAll('[data-enter]').forEach(b=>b.onclick=()=>close(()=>project(b.dataset.enter)));
     content.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>close(()=>goTo(b.dataset.go)));

@@ -1,0 +1,54 @@
+/* 第一屏放个人介绍和比赛留影，照片下方是可直接打开原片的题签。 */
+dialog[data-view=about]{width:min(1020px,94vw);background:radial-gradient(ellipse at 85% 0%,#22435b,transparent 53%),linear-gradient(135deg,#162b3c,#0c1827 75%)}
+.profile-main{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);align-items:center;gap:clamp(28px,3.4vw,52px)}
+.profile-story h2{margin:8px 0 14px;font-size:clamp(28px,2.5vw,39px);line-height:1.25}
+.profile-story h2 span{display:inline-block;font:1.55em/.98 Sign,cursive;letter-spacing:-.05em;color:var(--accent);transform:rotate(-6deg)}
+#content .profile-lead{font-size:17px;line-height:1.8;color:var(--paper)}
+.profile-story h3{font-size:18px;margin:20px 0 7px}
+.profile-story p+p{margin-top:7px}
+.profile-inline{display:inline;color:var(--accent);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffda8680}
+.profile-inline:hover{text-decoration-color:currentColor}
+.profile-link{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--accent);font-weight:600;font-size:14px}
+.profile-link:hover{color:var(--paper)}
+.profile-story .profile-link{margin-top:12px;padding:5px 0}
+.profile-print{display:block;justify-self:center;width:87%;max-width:365px;background:#fff7e8;border-radius:4px;padding:10px 10px 0;box-shadow:0 17px 38px #0004;transform:rotate(2deg)}
+.profile-print:hover{transform:rotate(0) translateY(-3px)}
+.profile-print img{display:block;width:100%;height:auto;aspect-ratio:1.13;object-fit:cover;object-position:54% center}
+.profile-print span{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;color:#22384c;font-weight:600;font-size:13px;letter-spacing:.06em}
+.profile-notes{border-top:1px solid #ffefd633;margin:24px 0;padding:22px 0;display:grid;grid-template-columns:repeat(2,1fr);gap:30px;border-bottom:1px solid #ffefd622}
+.profile-notes>*{display:grid;align-items:center;grid-template-columns:clamp(84px,8.5vw,115px) 1fr;gap:17px;text-align:left}
+.profile-notes img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px}
+.profile-notes h3,.profile-notes b{display:flex;align-items:center;gap:6px;font-size:16px;letter-spacing:.02em;line-height:1.5;margin:0 0 6px}
+.profile-notes button:hover b,.profile-notes svg{color:var(--accent)}
+#content .profile-notes p,.profile-notes button span span{display:block;font-size:13px;color:#bfd0df;line-height:1.8}
+.profile-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#content .profile-actions button{height:44px;font-size:14px;padding:0 20px;gap:8px}
+.profile-actions .profile-link{margin-left:auto;padding:8px 0}
+.profile-actions .profile-link svg{transform:rotate(-45deg)}
+/* 常见笔记本高度下尽量让项目入口一起露出，较矮的窗口仍可在面板内滚动。 */
+@media(min-width:891px) and (max-height:870px){
+  [data-view=about] #content{padding-block:26px}
+  .profile-notes{margin:16px 0;padding:15px 0}
+  .profile-story h3{margin-top:14px}
+  .profile-story .profile-link{margin-top:8px}
+}
+@media(max-width:890px){
+  .profile-main{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
+  .profile-notes{gap:18px}
+  .profile-notes>*{gap:12px}
+}
+@media(max-width:720px){
+  .profile-main,.profile-notes{grid-template-columns:100%}
+  .profile-main{gap:20px}
+  .profile-story h2{font-size:27px}
+  #content .profile-lead{font-size:15px}
+  .profile-story h3{font-size:16px;line-height:1.65}
+  .profile-print{width:92%;transform:rotate(1deg);padding:7px 7px 0}
+  .profile-print img{aspect-ratio:4/3}
+  .profile-print span{font-size:12px;padding:9px 4px}
+  .profile-notes{padding:17px 0;margin:20px 0 18px}
+  .profile-notes>*{grid-template-columns:min(24vw,108px) 1fr}
+  .profile-notes h3,.profile-notes b{font-size:15px}
+  .profile-actions{gap:8px}
+  #content .profile-actions button{height:42px;font-size:13px;padding:0 13px;gap:6px}
+}

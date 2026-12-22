@@ -6,7 +6,7 @@ dialog[open]{animation:reveal .28s ease}
 #content small{font:600 12px/1.5 Bahnschrift,Arial,sans-serif;letter-spacing:.16em;color:var(--accent)}
 h2{margin:8px 42px 22px 0;font-size:clamp(24px,2.5vw,38px);letter-spacing:.01em}
 #content p{font-size:14px;line-height:1.87;color:#c2d1df}
-.project-list,.tabs,.presets,.roles,.player,.about-pics{display:flex;align-items:center;gap:10px}
+.project-list,.tabs,.presets,.roles,.player{display:flex;align-items:center;gap:10px}
 .project-list,.presets,.roles,.tabs{flex-wrap:wrap}
 .project-list button,.presets button{border-radius:8px;text-align:center;padding:8px 15px;font-size:14px;color:#cfdeec;border:1px solid #ffffff33}
 .project-list button[aria-pressed=true],.presets button:hover{background:var(--accent);color:var(--ink);font-weight:bold}
@@ -18,7 +18,7 @@ h2{margin:8px 42px 22px 0;font-size:clamp(24px,2.5vw,38px);letter-spacing:.01em}
 .tabs button{padding:13px 0;color:#b1c2d5;font-size:15px;border-bottom:2px solid transparent}
 .tabs [aria-pressed=true],.tabs button:hover{border-color:var(--accent);color:var(--accent)}
 .experiment{display:grid;grid-template-columns:1.13fr 1fr;gap:clamp(20px,2.6vw,40px)}
-.frame,.lights,.route,.about-pics img,.note img,.floor{overflow:hidden;border-radius:14px;background:#091525}
+.frame,.lights,.route,.note img,.floor{overflow:hidden;border-radius:14px;background:#091525}
 .frame{position:relative}
 .frame img,.frame svg,.route{display:block;width:100%;height:auto}
 .frame svg{position:absolute;inset:0}
@@ -49,9 +49,6 @@ details p{margin-top:10px}
 .note img{width:100%;max-height:420px;object-fit:contain}
 .awards section{display:grid;grid-template-columns:62px 1fr auto;gap:12px;align-items:center;border-top:1px solid #fff2;padding:17px 0;font-size:16px;line-height:1.6}
 .awards section strong{color:var(--accent);text-align:right;font-size:14px}
-#content .intro{font-size:17px;max-width:670px}
-.about-pics{gap:20px;margin:25px 0 14px}
-.about-pics img{width:100%;aspect-ratio:1.56;object-fit:cover}
 #content .secondary{font-size:15px;height:46px}
 .floor{position:relative;height:clamp(300px,47vh,465px);margin-top:15px}
 .floor>svg:first-child{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#fadd956e;stroke-width:.46}
@@ -90,7 +87,6 @@ dialog[data-view=pause]{width:min(560px,92vw)}
   .experiment:not(.note) article{display:flex;flex-direction:column}
   .experiment:not(.note) .result{order:-2;margin:2px 0 18px}
   .experiment:not(.note) #explain{order:-1;margin:-9px 0 19px}
-  .about-pics{flex-direction:column}
   .floor button{font-size:12px;padding:11px 7px;gap:4px}
   .presets button{padding:6px 7px}
   .note img{max-height:290px}

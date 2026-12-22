@@ -160,4 +160,5 @@ document.addEventListener('fullscreenchange',()=>{
 sync();
 const initial=places.find(p=>location.hash==='#'+p.id);
 if(initial)project(initial.id);
-else if(location.hash==='#gallery')panels.open('gallery');
+// 仅开放可以独立浏览的面板，避免从外部链接直接进入暂停等依赖漫游状态的界面。
+else if(['#gallery','#about','#awards'].includes(location.hash))panels.open(location.hash.slice(1));
