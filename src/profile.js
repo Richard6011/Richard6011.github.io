@@ -1,19 +1,18 @@
 import {icon} from './icons.js';
 import './styles/profile.css';
 
-// 个人介绍只写已确认的分工。实验、现场照和风景照都复用现有入口，照片编号来自摄影馆。
+// 个人介绍不重复首页已展示的技术栈和项目细节，保留比赛之外的生活切片与站内入口。
 export function profile(){
   return `<article class="profile">
     <div class="profile-main">
       <div class="profile-story">
         <small>ABOUT ME</small>
         <h2 id="panel-title">你好，我是 <span>Levi</span></h2>
-        <p class="profile-lead">我做机器人视觉，也喜欢拍照。一个镜头装在小车上，另一个跟着我去看日落。</p>
-        <p>我参加过全国大学生数学竞赛。到了电赛，遇到的题目还会动。钢球在画面里偏了十几个像素，实际离平衡点有几厘米？这就是我们做<button class="profile-inline" data-enter="ball">平衡滚球小车</button>时要解的一道题。</p>
-        <h3>两栋楼，六个火点，小车该报几个？</h3>
-        <p>在 AIC 智慧社区项目里，我负责模型训练和视觉后处理，队友负责导航和建图。</p>
-        <p>有一帧画面里，两栋楼各有三个火点。我让小车先看楼牌，确定自己正对哪栋楼，再数这栋楼上的三个火点。要是镜头恰好对着两栋楼中间，我让它先等等。</p>
-        <button class="profile-link" data-project="aic">拖动取景线，试试这一帧 ${icon('arrow')}</button>
+        <p class="profile-lead">工科生，平时大多泡在实验室，空下来就带着相机到处走。</p>
+        <p>技术栈和做过的项目外面已经写了不少，这里就不聊代码和参数了。打完几场大大小小的比赛，最让我记住的往往不是成绩单，而是赛前通宵改完最后一版之后，走出赛场吹到的风，还有和队友在陌生城市顺路逛过的街。</p>
+        <h3>比赛之外</h3>
+        <p>喜欢把有意思的小东西收进自己的页面里。工作台上那盏雪花灯搬进了广场西南边的<button class="profile-inline" data-go="about">云端小屋</button>，平时随手拍到的日落、猫和秋天的树叶，也都放进了摄影馆。</p>
+        <p>如果你只是顺路逛到这里，不一定非要看那些比赛项目，坐一圈环线车或者翻翻照片也挺好。</p>
       </div>
       <button class="profile-print" data-photo="aic" aria-label="在摄影馆查看 AIC 总决赛留影">
         <img src="./assets/gallery/aic.webp" alt="AIC 智慧社区总决赛现场留影" width="1280" height="960">
@@ -31,7 +30,7 @@ export function profile(){
       </button>
     </section>
     <div class="profile-actions">
-      <button class="primary" data-enter="aic">${icon('gamepad')} 体验智慧社区</button>
+      <button class="primary" data-go="hub">${icon('gamepad')} 逛逛星轨广场</button>
       <button class="secondary" data-photo="bay">${icon('aperture')} 逛摄影馆</button>
       <a class="profile-link" href="https://github.com/Richard6011" target="_blank" rel="noopener noreferrer">GitHub ${icon('arrow')}</a>
     </div>
