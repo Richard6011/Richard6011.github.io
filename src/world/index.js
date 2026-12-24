@@ -13,6 +13,7 @@ import { createMission } from '../missions/index.js';
 import { passenger } from './transit.js';
 import { streets } from './streets.js';
 import { starHunt } from './stars.js';
+import { createAerial } from './aerial.js';
 
 // 把固定建筑、树木的投影烘焙一次。动态列车、轨道仪和漂浮云不烘焙，避免残影或逐帧重绘阴影。
 function plazaShadows(renderer,light){
@@ -73,6 +74,10 @@ function createMap(renderer,viewport,markers,open,waterSound){
   const controls=walkingControls(camera,canvas,{
     pick:hud.pick, interact:hud.interact, mouseMode:hud.mouseMode, pause:()=>open('pause')
   });
+  const aerial=createAerial(camera,canvas,renderer,{
+    onExit:()=>{if(flying){setFlight(false);if(active)controls.lock()}},
+    onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()}
+  });
   // 只调整三维渲染分辨率，不缩放页面文字。连续慢帧才降档，避免单次编译着色器造成误判。
   let frames=0,elapsed=0,scale=1,stable=0,framesPerSecond=0;
   function pixelRatio(){
@@ -100,19 +105,15 @@ function createMap(renderer,viewport,markers,open,waterSound){
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
-    camera.fov=flying?54:riding?71:w<h?77:68;
-    camera.near=flying?1:.075;
+    camera.fov=flying?56:riding?71:w<h?77:68;
+    camera.near=flying?.4:.075;
+    camera.far=flying?520:480;
     camera.updateProjectionMatrix();
-    // 鸟瞰相机比步行镜头离场景远，因此缩小雾密度，保留远端展区和列车的颜色。
-    scene.fog.density=flying ? .0038 : riding?.0056:.0074;
-    if(flying){
-      const d=Math.max(154,145/camera.aspect);
-      camera.far=d+300;camera.updateProjectionMatrix();
-      camera.position.set(0,d*.86,d*.51+8);camera.lookAt(0,0,8);
-    }
+    // 航拍相机离场景更远，缩小雾密度以保留完整天际线、浮空花岛与双环列车。
+    scene.fog.density=flying ? .0032 : riding?.0056:.0074;
   }
   function setFlight(next){
-    flying=next;hud.flight(next);controls.enable(active&&!flying&&!riding);resize();
+    flying=next;hud.flight(next);aerial.show(next);controls.enable(active&&!flying&&!riding);resize();
   }
   function setRide(next){
     riding=next;rider.show(next);
@@ -139,8 +140,11 @@ function createMap(renderer,viewport,markers,open,waterSound){
     for(const update of updates)update(clock,step,camera,dt);
     collect(clock,step,flying||riding?null:controls.position);
     if(riding)rider.move(dt);
+    if(flying)aerial.update(dt);
     waterSound(flying||riding?Infinity:Math.hypot(camera.position.x,camera.position.z));
-    renderer.render(scene,camera);if(!riding)hud.update(w,h);
+    renderer.render(scene,camera);
+    if(flying)aerial.afterRender();
+    if(!riding)hud.update(w,h);
   }
   function setActive(on){
     if(active===on)return;

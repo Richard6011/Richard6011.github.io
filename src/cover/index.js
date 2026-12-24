@@ -72,8 +72,9 @@ export function createExpress(renderer){
   function draw(t){
     if(!running)return;
     raf=requestAnimationFrame(draw);
-    if(t-last<16)return;
-    const dt=Math.min(.15,(t-last)/1000);last=t;
+    const dt=Math.max(0,Math.min(.15,(t-last)/1000));
+    if(dt<=0)return;
+    last=t;
     const calm=reduce.matches;
     // 减弱动态效果（Windows 关闭“动画效果”时浏览器也会触发）只关闭镜头摇晃和鼠标视差。
     // 列车行进是封面的核心内容，不随系统设置停摆或减速，否则用户会误以为页面卡住。

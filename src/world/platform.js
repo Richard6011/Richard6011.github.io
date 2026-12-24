@@ -13,30 +13,112 @@ function annulus(parent,r,w,y,color,lit=false){
     lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color}));
   band.rotation.x=-Math.PI/2;band.position.y=y;parent.add(band);
 }
-// 环廊步道使用程序化放射木石拼花贴图，避免整圈 240 米的纯色平面显得单调粗糙。
+// 环廊步道采用温润深胡桃木拼花纹理+零星飘落花瓣，压住地面明度并衬托暖色灯光。
 function ringBoardwalk(parent,r,w){
   const c=document.createElement('canvas');c.width=c.height=1024;
   const ctx=c.getContext('2d'),rand=random(409);
-  ctx.fillStyle='#a88665';ctx.fillRect(0,0,1024,1024);
+  ctx.fillStyle='#5c3d2b';ctx.fillRect(0,0,1024,1024);
   for(let y=0;y<1024;y+=32){
-    ctx.fillStyle=['#b99572','#c19c78','#af8b6a','#be9975'][Math.floor(rand()*4)];
-    ctx.fillRect(0,y+1,1024,30);
-    ctx.fillStyle='rgba(75,52,36,.22)';ctx.fillRect(0,y,1024,1.5);
+    ctx.fillStyle=['#7b533b','#865b41','#6f4a34','#80563d'][Math.floor(rand()*4)];
+    ctx.fillRect(0,y+1.5,1024,29);
+    ctx.fillStyle='rgba(32,18,10,.34)';ctx.fillRect(0,y,1024,2);
     for(let x=0;x<1024;x+=128){
       const off=(y/32)%2?64:0;
-      ctx.fillStyle='rgba(65,44,30,.24)';ctx.fillRect((x+off)%1024,y,2,32);
+      ctx.fillStyle='rgba(28,15,9,.32)';ctx.fillRect((x+off)%1024,y,2,32);
     }
   }
-  // 细微表面木纹噪点
-  for(let i=0;i<2400;i++){
-    ctx.fillStyle=i%2?'rgba(255,244,220,.08)':'rgba(56,36,20,.07)';
-    ctx.fillRect(rand()*1024,rand()*1024,10+rand()*36,1.2);
+  for(let i=0;i<2600;i++){
+    ctx.fillStyle=i%2?'rgba(255,226,184,.08)':'rgba(30,16,8,.09)';
+    ctx.fillRect(rand()*1024,rand()*1024,12+rand()*34,1.2);
+  }
+  // 零星飘落在木栈道上的樱粉与金枫小花瓣
+  for(let i=0;i<90;i++){
+    ctx.fillStyle=i%2?'rgba(255,176,174,.58)':'rgba(255,204,116,.55)';
+    ctx.beginPath();ctx.ellipse(rand()*1024,rand()*1024,3.5,1.8,rand()*Math.PI,0,Math.PI*2);ctx.fill();
   }
   const map=new T.CanvasTexture(c);
   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(9,9);map.anisotropy=8;
   const band=new T.Mesh(new T.RingGeometry(r-w/2,r+w/2,160),
-    new T.MeshStandardMaterial({map,roughness:.84,metalness:.06}));
+    new T.MeshStandardMaterial({map,roughness:.82,metalness:.06}));
   band.rotation.x=-Math.PI/2;band.position.y=0;band.receiveShadow=true;parent.add(band);
+}
+// 六个展区站点圆盘共享一张高清深蓝烫金星盘纹理，彻底告别单调纯色圆饼。
+function islandAstrolabeTexture(){
+  const c=document.createElement('canvas');c.width=c.height=1024;
+  const ctx=c.getContext('2d'),cx=512,cy=512;
+  ctx.fillStyle='#19354a';ctx.fillRect(0,0,1024,1024);
+  const g=ctx.createRadialGradient(cx,cy,40,cx,cy,500);
+  g.addColorStop(0,'#234863');g.addColorStop(.68,'#19364c');g.addColorStop(1,'#12283a');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,508,0,Math.PI*2);ctx.fill();
+  // 同心金线罗盘环与放射星芒
+  ctx.strokeStyle='#d4a052';
+  for(const [rad,lw,alpha] of [[490,6,.85],[456,2,.45],[360,4,.75],[240,3,.6],[120,2,.55]]){
+    ctx.globalAlpha=alpha;ctx.lineWidth=lw;
+    ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.globalAlpha=.42;ctx.lineWidth=2;
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,inner=i%3===0?120:360;
+    ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner);
+    ctx.lineTo(cx+Math.cos(a)*490,cy+Math.sin(a)*490);ctx.stroke();
+  }
+  // 中心八角星纹
+  ctx.globalAlpha=.52;ctx.lineWidth=2.5;
+  ctx.beginPath();
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,rad=i%2?155:355;
+    ctx[i?'lineTo':'moveTo'](cx+Math.cos(a)*rad,cy+Math.sin(a)*rad);
+  }
+  ctx.closePath();ctx.stroke();
+  ctx.globalAlpha=1;
+  const tex=new T.CanvasTexture(c);
+  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+  return tex;
+}
+// 广场与环廊之间的六座「星轨浮空花岛」+ 跨桥暖金串灯，彻底填补六块扇形空洞区域。
+function floatingGarden(s,placeLamp,r,i,a){
+  const rad=28.8, x=Math.sin(a)*rad, z=Math.cos(a)*rad;
+  s.tube(metal,x,-.42,z,3.6,.82);
+  s.cone(0x52616e,x,-3.9,z,3.45,6.2,[0,0,Math.PI]);
+  s.tube(brass,x,.02,z,3.66,.12);
+  s.tube(0x3a6f54,x,.14,z,3.46,.16);
+  // 岛心高杆暖灯 + 围绕小花丛
+  placeLamp(x,z,3.65);
+  const colors=i%2?[0xf78c8b,0xffb7a8,0xffe0a8,0xeb6778]:[0xe89b3c,0xffc952,0xdf7e46,0xfbe17e];
+  // 在岛屿偏外侧种一株丰茂樱花/金枫树，树冠下悬垂四盏小纸灯笼
+  const tx=x+Math.sin(a)*1.35, tz=z+Math.cos(a)*1.35;
+  s.beam(0x633e2b,[tx,.18,tz],[tx+.18,2.65,tz+.12],.22);
+  for(let j=0;j<10;j++){
+    const ka=j*circle/10,px=tx+Math.sin(ka)*1.35,pz=tz+Math.cos(ka)*1.35;
+    s.rock(colors[j%4],px,3.15+r()*.95,pz,.88+r()*.5,.72+r()*.42,.95,[r(),r(),r()]);
+    if(j%2===0){
+      const bx=x+Math.sin(ka)*2.45,bz=z+Math.cos(ka)*2.45;
+      s.rock(j%4?0x377250:0x528d5b,bx,.46,bz,.62,.42,.62);
+      s.rock(colors[(j+1)%4],bx,.76,bz,.22,.18,.22);
+    }
+  }
+  s.rock(colors[1],tx,4.35,tz,1.35,1.1,1.35);
+  for(let j=0;j<4;j++){
+    const la=j*Math.PI/2+.4,lx=tx+Math.sin(la)*1.45,lz=tz+Math.cos(la)*1.45;
+    s.beam(metal,[lx,2.95,lz],[lx,2.45,lz],.014);
+    s.tube(0xff9c4a,lx,2.28,lz,.13,.28,null,true);
+  }
+  // 从浮空花岛向左右两侧的辐射桥灯柱牵引抛物线暖金串灯，把全园连成璀璨星芒网
+  for(const side of [-1,1]){
+    const bridgeA=a+side*(Math.PI/6);
+    const v=[Math.sin(bridgeA),Math.cos(bridgeA)];
+    const u=-side*3.24;
+    const endX=v[0]*27.66-v[1]*u, endZ=v[1]*27.66+v[0]*u;
+    let prev;
+    for(let j=0;j<=14;j++){
+      const t=j/14;
+      const px=x+(endX-x)*t, pz=z+(endZ-z)*t;
+      const py=3.65+(3.48-3.65)*t-1.15*Math.sin(t*Math.PI);
+      if(prev)s.beam(metal,prev,[px,py,pz],.014);
+      if(j>0&&j<14&&j%2===0)s.orb(light,px,py-.065,pz,.092,.12,.092,true);
+      prev=[px,py,pz];
+    }
+  }
 }
 // 环廊外沿观景休憩点：长椅、黄铜望远镜或铁艺花箱，全部贴靠 r=40.15..40.4 栏杆边缘，不挤占步道。
 function promenadeFurniture(s,a,variant,tint){
@@ -119,6 +201,12 @@ function grove(s,p,r,i){
     s.rock(colors[(j+1)%4],x+Math.sin(a)*.99,5.53+r()*.73,z+Math.cos(a)*.99,1.45,1.47,1.29);
     s.rock(j%2?0x8ca637:0x427a50,px,.87,pz,.73,.53,.69);
     for(let k=0;k<3;k++)s.rock(k===1?0xff9572:0xffefa7,px+r()-.5,1.27+r()*.3,pz+r()-.5,.13,.13,.13);
+    // 树冠下方悬垂四盏暖橘小纸灯笼，为广场树影增添温柔夜色氛围
+    if(j%3===0){
+      const lx=x+Math.sin(a)*1.82,lz=z+Math.cos(a)*1.82;
+      s.beam(metal,[lx,3.45,lz],[lx,2.82,lz],.015);
+      s.tube(0xff9c4a,lx,2.62,lz,.14,.3,null,true);
+    }
   }
 }
 function compass(scene,s,texture,updates){
@@ -150,10 +238,10 @@ export function platform(scene,texture,updates){
   const s=new Shapes(scene),r=random(735),lamps=[];
   function placeLamp(x,z,h){lamp(s,x,z,h);lamps.push(x,h,z)}
   s.tube(metal,0,-1.04,0,layout.plaza,2.02);
-  // 使用高分段圆盘封顶，避免地表物理边界与低边数圆柱外沿错开。
-  const cap=new T.Mesh(new T.CircleGeometry(layout.plaza,144),new T.MeshStandardMaterial({color:0xd2baa0}));
+  // 使用深蓝星盘底座封顶，让广场暖光、花树和喷泉色彩更突出。
+  const cap=new T.Mesh(new T.CircleGeometry(layout.plaza,144),new T.MeshStandardMaterial({color:0x19344a,roughness:.88}));
   cap.rotation.x=-Math.PI/2;scene.add(cap);
-  for(const [d,w,c] of [[4.65,.25,metal],[5,.08,brass],[7.72,1.9,0xbda185],[8.95,.1,metal],[11.75,.14,brass],[12.4,.4,metal],[17,.28,brass],[18,1.2,0xb5a18a],[19,.13,metal],[20,.51,metal]]){
+  for(const [d,w,c] of [[4.65,.28,brass],[5.05,.12,metal],[7.72,1.85,0x21445d],[8.95,.14,brass],[11.75,.18,brass],[12.4,.4,metal],[17,.3,brass],[18,1.15,0x224660],[19,.15,brass],[20,.51,metal]]){
     annulus(scene,d,w,.012,c);
   }
   ringBoardwalk(scene,layout.ring,layout.ringWidth);
@@ -199,6 +287,8 @@ export function platform(scene,texture,updates){
       promenadeFurniture(s,a,'scope',ringTints[seg]);
     }
   }
+  const islandTex=islandAstrolabeTexture();
+  const islandMat=new T.MeshStandardMaterial({map:islandTex,roughness:.84,metalness:.1});
   for(const [i,v] of paths.entries()){
     const p=locations[i],a=-p.angle;
     const local=(d,u)=>[v.x*d-v.z*u,v.z*d+v.x*u];
@@ -206,14 +296,28 @@ export function platform(scene,texture,updates){
       const [x,z]=local(d,u);s.box(c,x,y,z,w,h,len,[0,a,0],lit);
     };
     bridge(metal,27.5,0,-.53,6.7,.92,16.5);
-    for(let j=0;j<32;j++)bridge(j%2?0xcca177:0xdeac7f,20+j*.5,0,-.041,6.58,.08,.485);
+    // 桥面采用深胡桃木交替板条 + 中轴发光星芒菱形导引地灯，步入栈桥即有仪式感
+    for(let j=0;j<32;j++)bridge(j%2?0x7b533b:0x8b5f44,20+j*.5,0,-.041,6.58,.08,.485);
+    for(let j=0;j<6;j++){
+      const [dx,dz]=local(21.2+j*2.55,0);
+      s.box(brass,dx,.012,dz,.62,.018,.62,[0,a+Math.PI/4,0]);
+      s.box(light,dx,.02,dz,.34,.016,.34,[0,a+Math.PI/4,0],true);
+    }
     // 不同颜色的引导线延伸到对应的站点，不看文字也能找到刚走过的桥。
     const tint=[0xf38842,0x298478,0xe5ac3c,0x9b4738,0x317b78,0x487fba][i];
     for(const k of [-1,1]){
-      bridge(tint,27.5,k*2.48,.014,.31,.02,15.03);
+      bridge(tint,27.5,k*2.48,.014,.28,.02,15.03);
       for(const y of [.4,1.02])bridge(metal,27.86,k*3.2,y,.11,.11,15.8);
       bridge(light,27.86,k*3.2,1.09,.116,.035,15.78,true);
       bridge(brass,28,k*2.78,.005,.102,.021,15.25);
+      // 桥栏外侧悬挂低矮花槽与小花簇（位于 u=±3.52 护栏之外，完全不占步行宽度）
+      bridge(metal,27.5,k*3.52,.36,.52,.44,13.6);
+      bridge(brass,27.5,k*3.52,.59,.56,.06,13.7);
+      for(let f=0;f<9;f++){
+        const [fx,fz]=local(21.5+f*1.5,k*3.52);
+        s.rock(f%2?0x3a7a52:0x52925e,fx,.76,fz,.34,.24,.46);
+        s.rock(f%3===0?0xffefb5:f%2?0xff9494:tint,fx,.96,fz,.14,.12,.14);
+      }
       for(let n=0;n<9;n++)bridge(metal,20+n*1.93,k*3.2,.54,.12,1.09,.12);
       for(const d of [19.55,27.66,35.4]){
         const [x,z]=local(d,k*3.24);placeLamp(x,z,3.48);
@@ -237,11 +341,16 @@ export function platform(scene,texture,updates){
         prev=[u,h,w];
       }
     }
-    // 站点的底座低于环廊，交叠的面不共面，避免远处出现闪纹。
+    // 站点的底座略低于环廊避免闪纹，星盘圆盘置于黄铜边沿之上 3mm 确保金线完整可见。
     s.tube(metal,p.x,-.78,p.z,11.85,1.47);
-    s.tube(i%2?0xdcc197:0xd8b991,p.x,-.05,p.z,11.8,.08);
-    s.cone(0x71645d,p.x,-8.2,p.z,11.82,14,[0,0,Math.PI]);
+    s.tube(brass,p.x,-.045,p.z,11.88,.08);
+    s.cone(0x5d6770,p.x,-8.2,p.z,11.82,14,[0,0,Math.PI]);
+    const deck=new T.Mesh(new T.CircleGeometry(11.76,72),islandMat);
+    deck.rotation.x=-Math.PI/2;deck.rotation.z=p.angle;deck.position.set(p.x,.003,p.z);
+    deck.receiveShadow=true;scene.add(deck);
     s.ring(cream,p.x,.018,p.z,8.61,undefined,false);
+    // 在相邻两座桥之间的扇形空域放置浮空花园小岛与跨桥灯串
+    floatingGarden(s,placeLamp,r,i,p.angle+Math.PI/6);
   }
   gardens.forEach((p,i)=>grove(s,p,r,i));
   for(const {x,z,radius,height} of steps){

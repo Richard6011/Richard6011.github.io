@@ -120,12 +120,12 @@ export function highlands(scene,updates) {
     const a=i*.087,dist=112+r()*54;
     const x=Math.cos(a)*dist,z=Math.sin(a)*dist;
     s.rock(0x79a1be,x,-13,z,14+r()*14,16+r()*20,13,[.05,0,.17*r()]);
-    // 两层云丘围绕步道下方，顶点与桥面留出间距，跨桥时可从两侧俯视云海。
-    for(const rad of [28,61,87]){
-      const d=rad+r()*12;
+    // 立体云堤只环绕在站点与高架铁轨外侧（r>=64），中央与桥下留给清澈流动的云海星湖，避免云球戳破湖面。
+    for(const rad of [66,94]){
+      const d=rad+r()*14;
       const c=i%4?0xfff9f1:0xffe9db;
-      s.orb(c,d*Math.cos(a),-9-r()*3,d*Math.sin(a),7+r()*10,4+r()*4,8+r()*7);
-      s.orb(0xfff9f0,(d+4)*Math.cos(a),-9+r()*1.5,(d+3)*Math.sin(a),5+r()*5,3+r()*3.45,6);
+      s.orb(c,d*Math.cos(a),-8.8-r()*2.5,d*Math.sin(a),8+r()*10,3.6+r()*3.2,8+r()*7);
+      s.orb(0xfff9f0,(d+5)*Math.cos(a),-8.4+r()*1.2,(d+4)*Math.sin(a),5.5+r()*5,2.8+r()*2.8,6.5);
     }
   }
   // 高低错落的小岛衬托站台高度，保留正面铁轨和太阳所在的空隙。

@@ -5,7 +5,7 @@ import { mountLab } from './lab.js';
 import { icon } from './icons.js';
 
 const heading=(en,zh)=>`<small>${en}</small><h2 id="panel-title">${zh}</h2>`;
-export function createPanels({sync,goTo,home,project,fps,getGain,setGain}) {
+export function createPanels({sync,goTo,home,project,fly,fps,getGain,setGain}) {
   const dialog=document.querySelector('#drawer'),content=dialog.querySelector('#content');
   let cleanup;
   // 同步收起并在当前点击内恢复鼠标锁定。切换站点时直接进新位置，不在旧位置先锁一次。
@@ -27,7 +27,10 @@ export function createPanels({sync,goTo,home,project,fps,getGain,setGain}) {
     } else if(id==='about') {
       content.innerHTML=profile();
     } else if(id==='map') {
-      content.innerHTML=heading('STATION MAP','广场导览')+`<p>点站名直接到站，按 E 互动或看照片。按 T 搭乘环线，移动鼠标或滑动屏幕看窗外。<br>每组跳台的最高处藏着一颗星，落在台上就能收集。</p>
+      content.innerHTML=heading('STATION MAP','广场导览')+`<p>点站名直接到站，按 E 互动或看照片。按 F 开启无人机航拍，按 T 搭乘环线。<br>每组跳台的最高处藏着一颗星，落在台上就能收集。</p>
+        <div class="map-actions">
+          <button type="button" class="primary" id="start-aerial">${icon('expand')} 无人机航拍</button>
+        </div>
         <div class="floor">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <ellipse cx="50" cy="50" rx="31" ry="32"/>
@@ -35,10 +38,11 @@ export function createPanels({sync,goTo,home,project,fps,getGain,setGain}) {
           </svg>
           ${stations.map((p,i)=>`<button data-go="${p.id}" style="left:${50+p.x*.785}%;top:${50+p.z*.826}%">${i?i+' ':icon('pin')}${p.site}</button>`).join('')}
         </div>`;
+      content.querySelector('#start-aerial').onclick=()=>close(()=>fly?.());
     } else if(id==='pause'){
       content.innerHTML=heading('SKYBOUND EXPRESS'+(fps()?'　·　'+fps()+' FPS':''),'漫游暂停')+`
         <div class="pause-info">
-          <p>WASD 移动　·　Shift 奔跑　·　空格跳跃或长按连跳<br>鼠标转向　·　E 互动　·　M 导览　·　F 鸟瞰　·　R 回广场<br>T 乘车 / 就近下车　·　N 切换时段　·　U 环境音</p>
+          <p>WASD 移动　·　Shift 奔跑　·　空格跳跃或长按连跳<br>鼠标转向　·　E 互动　·　M 导览　·　F 航拍　·　R 回广场<br>T 乘车 / 就近下车　·　N 切换时段　·　U 环境音</p>
           <label>视角灵敏度 <output>${getGain().toFixed(2)} ×</output>
             <input type="range" aria-label="视角灵敏度" min=".35" max="2.5" step=".05" value="${getGain()}">
           </label>

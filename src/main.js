@@ -17,6 +17,7 @@ let engine,world,express,mission,noticeTimer,sky=0;
 const walking=()=>!viewport.hidden;
 const panels=createPanels({
   sync,goTo:enter,home,project,
+  fly:async()=>{if(!walking())await enter('hub');world?.toggleFly()},
   fps:()=>world?.fps,
   getGain:()=>world?.gain??1,
   setGain:value=>world?.setGain(value)
@@ -145,7 +146,7 @@ document.addEventListener('keydown',e=>{
   else if(e.code==='KeyM')panels.open('map');
   else if(e.code==='KeyF')world.toggleFly();
   else if(e.code==='KeyT')world.toggleRide();
-  else if(e.code==='KeyR')enter('hub');
+  else if(e.code==='KeyR'&&!$('#hud').classList.contains('flying'))enter('hub');
 });
 const full=$('#fullscreen');
 if(!document.fullscreenEnabled)full.hidden=true;

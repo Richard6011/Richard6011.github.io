@@ -87,27 +87,28 @@ function createLampPools(scene, texture, lamps) {
   return mesh;
 }
 
-// 两层缓慢流转的半透明柔边云雾带，让栈桥和浮岛真正悬于流动云海之上。
+// 两层缓慢流转的半透明柔边云雾带 + 下方波光粼粼的云海星湖，让桥下和航拍俯视极具通透层次。
 function createCloudMist(scene, updates) {
   const rand = random(9041);
   const tex = softCloudTexture();
   const group = new T.Group();
   scene.add(group);
   const mat = new T.MeshBasicMaterial({
-    map: tex, color: 0xfff8ef, transparent: true, opacity: .46,
+    map: tex, color: 0xfff8ef, transparent: true, opacity: .36,
     depthWrite: false, side: T.DoubleSide,
   });
-  const count = 88;
+  // 云雾主要环绕外围与浮岛边缘，中央扇形留出视野让下方波光星湖与浮空花岛交相辉映。
+  const count = 56;
   const geo = new T.PlaneGeometry(1, 1);
   geo.rotateX(-Math.PI / 2);
   const mesh = new T.InstancedMesh(geo, mat, count);
   const records = [];
   const dummy = new T.Object3D();
   for (let i = 0; i < count; i++) {
-    const ring = i < 36 ? 25 + rand() * 34 : 58 + rand() * 62;
+    const ring = i < 20 ? 44 + rand() * 24 : 68 + rand() * 58;
     const angle = (i / count) * Math.PI * 2 + rand() * .35;
-    const y = -5.6 - rand() * 5.8;
-    const sx = 22 + rand() * 26;
+    const y = -5.8 - rand() * 4.5;
+    const sx = 20 + rand() * 24;
     const sz = sx * (.68 + rand() * .42);
     const speed = (.0045 + rand() * .0055) * (i % 2 ? 1 : -1);
     const phase = rand() * Math.PI * 2;
@@ -121,7 +122,50 @@ function createCloudMist(scene, updates) {
   mesh.instanceMatrix.needsUpdate = true;
   mesh.frustumCulled = false;
   group.add(mesh);
+
+  // 桥下云海星湖：细密波纹与太阳/月光反射高光带，在低头过桥与航拍俯瞰时呈现流动水光。
+  const lakeUniforms = {
+    time: { value: 0 },
+    deepCol: { value: new T.Color(0x0c344d) },
+    shallowCol: { value: new T.Color(0x1f718d) },
+    glintCol: { value: new T.Color(0xffe9b5) },
+  };
+  const lake = new T.Mesh(
+    new T.CircleGeometry(155, 72),
+    new T.ShaderMaterial({
+      uniforms: lakeUniforms,
+      vertexShader: `varying vec2 vWorld;
+        void main(){
+          vec4 wp=modelMatrix*vec4(position,1.);
+          vWorld=wp.xz;
+          gl_Position=projectionMatrix*viewMatrix*wp;
+        }`,
+      fragmentShader: `varying vec2 vWorld;
+        uniform float time;
+        uniform vec3 deepCol, shallowCol, glintCol;
+        void main(){
+          float r=length(vWorld);
+          float w1=sin(vWorld.x*.62+time*1.35+sin(vWorld.y*.28+time*.7));
+          float w2=cos(vWorld.y*.54-time*1.12+sin(vWorld.x*.24-time*.5));
+          float ripple=(w1+w2)*.5;
+          vec3 col=mix(shallowCol,deepCol,smoothstep(18.,115.,r));
+          // 柔和鳞光与朝向北侧日/月方向的波光道
+          float sparkle=smoothstep(.58,.96,ripple)*.28;
+          float moonPath=exp(-pow(vWorld.x*.032,2.))*smoothstep(30.,-75.,vWorld.y);
+          col+=glintCol*(sparkle*(.65+moonPath*1.9)+moonPath*.16);
+          float fade=1.-smoothstep(105.,152.,r);
+          gl_FragColor=vec4(col,fade*.92);
+        }`,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.y = -4.2;
+  scene.add(lake);
+
   updates.push(t => {
+    lakeUniforms.time.value = t;
     for (let i = 0; i < count; i++) {
       const r = records[i];
       const a = r.angle + t * r.speed;
@@ -133,7 +177,7 @@ function createCloudMist(scene, updates) {
     }
     mesh.instanceMatrix.needsUpdate = true;
   });
-  return mat;
+  return { mat, lakeUniforms };
 }
 
 // 晴空与落日时在广场上空盘旋的白鸥群，使用双翼自定义三角面并单批实例化，极省性能。
@@ -494,7 +538,7 @@ function createFountainMist(scene, updates, texture) {
 export function createAtmosphere(scene, updates, texture, lamps, renderer) {
   const envCache = [null, null, null];
   const pools = createLampPools(scene, texture, lamps);
-  const cloudMistMat = createCloudMist(scene, updates);
+  const cloudSea = createCloudMist(scene, updates);
   const birds = createBirds(scene, updates);
   const lanterns = createLanterns(scene, updates, texture);
   const shootingStars = createShootingStars(scene, updates);
@@ -511,9 +555,12 @@ export function createAtmosphere(scene, updates, texture, lamps, renderer) {
     pools.visible = period > 0;
     pools.material.opacity = period === 1 ? .26 : .52;
 
-    // 柔边云雾海配色与通透度
-    cloudMistMat.color.set([0xffffff, 0xffd2b8, 0x6f96cf][period]);
-    cloudMistMat.opacity = [.48, .44, .34][period];
+    // 柔边云雾海与下方波光星湖配色
+    cloudSea.mat.color.set([0xffffff, 0xffd2b8, 0x6f96cf][period]);
+    cloudSea.mat.opacity = [.42, .38, .28][period];
+    cloudSea.lakeUniforms.deepCol.value.set([0x145d82, 0x2c3761, 0x09243d][period]);
+    cloudSea.lakeUniforms.shallowCol.value.set([0x2ea0b8, 0x7b5d7a, 0x185c78][period]);
+    cloudSea.lakeUniforms.glintCol.value.set([0xfff6d2, 0xffcf88, 0x9be6ff][period]);
 
     // 白天/落日飞鸟，落日/星夜天灯与萤火，星夜流星
     birds.visible = period < 2;

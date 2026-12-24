@@ -135,32 +135,60 @@ function skyline(scene,rand){
 }
 
 function paving(scene){
-  // 地砖同时生成颜色贴图与粗糙度贴图，石缝哑光而砖面保留温润微反光，消除平面塑料感。
+  // 广场主地砖升级为深靛蓝石板+烫金星轨罗盘刻度，大幅提高暖光灯池与花树色彩对比度。
   const c=document.createElement('canvas');c.width=c.height=1024;
   const rc=document.createElement('canvas');rc.width=rc.height=1024;
   const ctx=c.getContext('2d'),rctx=rc.getContext('2d'),rand=random(246);
-  ctx.fillStyle='#8c7a6b';ctx.fillRect(0,0,1024,1024);
-  rctx.fillStyle='#f5f5f5';rctx.fillRect(0,0,1024,1024);
-  for(let r=0;r<16;r++)for(let j=-1;j<9;j++){
-    const x=j*128+(r%2)*64,y=r*64;
-    ctx.fillStyle=['#e3c69d','#e9cfa8','#dcc097','#e5c9a2','#dfbfa0'][Math.floor(rand()*5)];
-    ctx.fillRect(x+2,y+2,124,60);
-    ctx.fillStyle='#fff2da';ctx.fillRect(x+2,y+2,124,1.5);
-    ctx.fillStyle='rgba(70,50,36,.16)';ctx.fillRect(x+2,y+60,124,2);
-    const rough=178+Math.floor(rand()*38);
-    rctx.fillStyle=`rgb(${rough},${rough},${rough})`;
-    rctx.fillRect(x+2,y+2,124,60);
+  const cx=512,cy=512;
+  ctx.fillStyle='#13283a';ctx.fillRect(0,0,1024,1024);
+  rctx.fillStyle='#f0f0f0';rctx.fillRect(0,0,1024,1024);
+  const g=ctx.createRadialGradient(cx,cy,60,cx,cy,512);
+  g.addColorStop(0,'#21425b');g.addColorStop(.62,'#19354a');g.addColorStop(1,'#13293b');
+  ctx.fillStyle=g;ctx.fillRect(0,0,1024,1024);
+  // 同心石板分块与细微色差
+  for(let ring=1;ring<=8;ring++){
+    const r0=(ring-1)*64, r1=ring*64, segs=ring*6;
+    for(let s=0;s<segs;s++){
+      const a0=s*Math.PI*2/segs, a1=(s+1)*Math.PI*2/segs;
+      ctx.beginPath();ctx.arc(cx,cy,r1,a0,a1);ctx.arc(cx,cy,r0,a1,a0,true);ctx.closePath();
+      ctx.fillStyle=['#18354b','#1c3b53','#163146','#20415a'][Math.floor(rand()*4)];
+      ctx.fill();
+      ctx.strokeStyle='rgba(8,20,32,.46)';ctx.lineWidth=1.8;ctx.stroke();
+      const rough=168+Math.floor(rand()*46);
+      rctx.beginPath();rctx.arc(cx,cy,r1,a0,a1);rctx.arc(cx,cy,r0,a1,a0,true);rctx.closePath();
+      rctx.fillStyle=`rgb(${rough},${rough},${rough})`;rctx.fill();
+    }
   }
-  // 细腻天然石材颗粒噪点
-  for(let i=0;i<5500;i++){
-    const px=rand()*1024,py=rand()*1024,sz=1+rand()*2.6;
-    ctx.fillStyle=i%2?'rgba(255,248,232,.11)':'rgba(92,68,48,.09)';
-    ctx.fillRect(px,py,sz,sz);
+  // 烫金星盘同心圈与十二芒放射星线
+  ctx.strokeStyle='#d6a256';
+  for(const [rad,lw,alpha] of [[498,5,.78],[436,2.5,.5],[322,3.5,.72],[224,2.5,.55],[138,3,.68]]){
+    ctx.globalAlpha=alpha;ctx.lineWidth=lw;
+    ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.stroke();
   }
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3.2,3.2);map.anisotropy=8;
-  const roughMap=new T.CanvasTexture(rc);roughMap.wrapS=roughMap.wrapT=T.RepeatWrapping;roughMap.repeat.set(3.2,3.2);roughMap.anisotropy=4;
+  ctx.globalAlpha=.46;ctx.lineWidth=2.2;
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12, inner=i%2===0?138:322;
+    ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*inner,cy+Math.sin(a)*inner);
+    ctx.lineTo(cx+Math.cos(a)*498,cy+Math.sin(a)*498);ctx.stroke();
+  }
+  // 十二角黄金星芒中心纹
+  ctx.globalAlpha=.56;ctx.lineWidth=2.6;
+  ctx.beginPath();
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12, rad=i%2?182:322;
+    ctx[i?'lineTo':'moveTo'](cx+Math.cos(a)*rad,cy+Math.sin(a)*rad);
+  }
+  ctx.closePath();ctx.stroke();
+  ctx.globalAlpha=1;
+  // 细腻石材颗粒与零星飘落花瓣
+  for(let i=0;i<4200;i++){
+    ctx.fillStyle=i%2?'rgba(255,236,196,.05)':'rgba(6,14,24,.10)';
+    ctx.fillRect(rand()*1024,rand()*1024,1.6,1.6);
+  }
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+  const roughMap=new T.CanvasTexture(rc);roughMap.anisotropy=4;
   const disk=new T.Mesh(new T.CircleGeometry(20.4,144),
-    new T.MeshStandardMaterial({map,roughnessMap:roughMap,roughness:.88,metalness:.06}));
+    new T.MeshStandardMaterial({map,roughnessMap:roughMap,roughness:.84,metalness:.14}));
   disk.rotation.x=-Math.PI/2;disk.position.y=.004;disk.receiveShadow=true;scene.add(disk);
 }
 

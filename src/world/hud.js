@@ -30,8 +30,8 @@ export function worldHUD(markers,camera,open,travel){
   }
   function flight(next){
     flying=next;hud.classList.toggle('flying',next);
-    flyLabel.textContent=next?'落地':'鸟瞰';
-    hint.textContent=next?'点选站名直接到达　·　按 F 回到原地':walkHint;
+    flyLabel.textContent=next?'返航':'航拍';
+    hint.textContent=walkHint;
     use.hidden=true;target=null;
   }
   function pick(x,y){
@@ -91,7 +91,7 @@ export function worldHUD(markers,camera,open,travel){
       }
     }
     const nearest=labels[0];
-    const zone=flying?'云海全景':nearest.dist<12?nearest.p.site:
+    const zone=flying?'航拍 · 云海列车':nearest.dist<12?nearest.p.site:
       Math.hypot(pos.x,pos.z)<20.6?hub.site:Math.hypot(pos.x,pos.z)>35?'环形步道':'云间长桥';
     if(name.textContent!==zone)name.textContent=zone;
   }

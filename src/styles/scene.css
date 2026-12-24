@@ -14,7 +14,35 @@
 #markers .near span,#markers button:hover span{background:var(--accent);color:var(--ink);border-color:var(--accent)}
 #joystick,#jump{display:none}
 #aim{position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 3px 1px #18293eab;transform:translate(-50%,-50%)}
-#hud.flying #joystick,#hud.flying #jump,#hud.flying #aim{display:none}
+#hud.flying #joystick,#hud.flying #jump,#hud.flying #aim,#hud.flying .walk-hint{display:none}
+.aerial-ui{position:absolute;inset:0;pointer-events:none}
+.aerial-ui button{pointer-events:auto;cursor:pointer}
+.aerial-frame i{position:absolute;width:28px;height:28px;border:1.5px solid #ffffff6e}
+.aerial-frame i:nth-child(1){top:82px;left:3.2vw;border-right:0;border-bottom:0}
+.aerial-frame i:nth-child(2){top:82px;right:3.2vw;border-left:0;border-bottom:0}
+.aerial-frame i:nth-child(3){bottom:84px;left:3.2vw;border-right:0;border-top:0}
+.aerial-frame i:nth-child(4){bottom:84px;right:3.2vw;border-left:0;border-top:0}
+.aerial-telemetry{position:absolute;top:max(24px,env(safe-area-inset-top));left:36%;transform:translateX(-50%);font:600 13px Consolas,monospace;letter-spacing:.05em;color:#fff7dc;min-height:43px;padding:0 16px}
+.aerial-bottom{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+.aerial-return{background:#0b1a2ce0;border:1px solid #ffe29a88;color:#fff7dc;font-weight:700;padding:0 22px;border-radius:999px}
+.aerial-return kbd{background:var(--accent);color:var(--ink);border:0;font-weight:800;padding:2px 6px;border-radius:5px}
+.aerial-subhint{font-size:12px;color:#ffffffcc;background:#071426a6;padding:4px 12px;border-radius:999px;white-space:nowrap}
+.aerial-right{position:absolute;right:3vw;bottom:max(26px,env(safe-area-inset-bottom));display:flex;gap:8px}
+.aerial-right button{border-radius:999px;font-weight:600}
+.aerial-right button:hover,.aerial-return:hover{border-color:var(--accent);color:var(--accent)}
+.aerial-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.aerial-flash.pop{animation:aerialSnap .26s ease-out}
+@keyframes aerialSnap{0%{opacity:.55}100%{opacity:0}}
+.map-actions{display:flex;justify-content:flex-start;margin:10px 0 4px}
+.map-actions .primary{height:38px;padding:0 16px;font-size:13px}
+@media(max-width:720px){
+  .aerial-telemetry{top:68px;left:50%;font-size:11px;min-height:32px;padding:0 12px}
+  .aerial-frame i{width:18px;height:18px}
+  .aerial-frame i:nth-child(1),.aerial-frame i:nth-child(2){top:112px}
+  .aerial-subhint{display:none}
+  .aerial-right{right:4vw;bottom:max(20px,env(safe-area-inset-bottom))}
+  .aerial-bottom{left:4vw;transform:none;bottom:max(20px,env(safe-area-inset-bottom))}
+}
 @media(pointer:coarse),(max-width:720px){
   #joystick{display:grid;place-items:center;position:absolute;bottom:max(35px,6vh);left:5vw;background:#1831425e;backdrop-filter:blur(4px);width:99px;height:99px;border-radius:50%;border:1px solid #fff6;touch-action:none}
   #joystick i{width:44px;height:44px;border-radius:50%;background:#fafbfeda;border:2px solid white}

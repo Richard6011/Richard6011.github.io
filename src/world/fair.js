@@ -25,6 +25,10 @@ export function wheel(scene,updates){
     for(const k of [-1,1]){
       frame.beam(cream,[0,0,.87*k],[x,y,.87*k],.058);
       frame.beam(navy,[x,y,k*.87],[.84*r*Math.sin(a+.449),.84*r*Math.cos(a+.449),k*.87],.083);
+      // 摩天轮外圈装饰暖光小灯泡，让夜晚与航拍中的摩天轮剪影更璀璨
+      frame.orb(0xffe796,x,y,k*1.04,.19,.19,.19,true);
+      const midA=a+Math.PI/14;
+      frame.orb(0xffc966,Math.sin(midA)*r,Math.cos(midA)*r,k*1.02,.13,.13,.13,true);
     }
     frame.beam(navy,[x,y,-1.08],[x,y,1.08],.098);
     const s=new Shapes(stand.node),tint=[0xe44d37,0x029489,0xffb143,0x3766a3][i%4];
