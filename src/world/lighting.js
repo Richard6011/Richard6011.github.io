@@ -61,12 +61,15 @@ export function plazaLighting(scene,updates,texture,lamps,sky,ambient,sun,rim,re
     const p=panoramas[i];
     sky(i,p);
     setAtmosphere(i);
-    scene.background.set(p.fog);
-    scene.fog.color.set(p.fog);
+    // 晴天雾色比首页调色略深一档，远景楼群和云海不再被浅青白雾整体洗白。
+    const fog=i===0?0xa3cde6:p.fog;
+    scene.background.set(fog);
+    scene.fog.color.set(fog);
     // 夜间适度收低泛光环境强度，把明暗对比交给路灯光池、霓虹与月光轮廓，同时避免路牌发黑。
     ambient.color.set(0xffffff).lerp(new T.Color(p.fill),[.36,.32,.40][i]);
     ambient.groundColor.set([0xc7deed,0xf0c9c0,0x8fb0f0][i]);
-    ambient.intensity=[1.62,1.98,1.88][i];
+    // 晴天略压低环境光：云海是大面积白色，环境光偏高时会变成没有明暗的纯白色块。
+    ambient.intensity=[1.42,1.98,1.88][i];
     sun.color.set(p.sun);sun.intensity=[2.35,2.32,1.72][i];
     sun.position.set(16,[81,39,64][i],-81);
     sun.shadow.intensity=[.82,.74,.62][i];

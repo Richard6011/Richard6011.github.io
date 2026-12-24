@@ -6,11 +6,12 @@ import { Shapes,random } from './shapes.js';
 export function horizon(scene,updates) {
   const dome=new T.Mesh(new T.SphereGeometry(200,40,24),new T.ShaderMaterial({
     uniforms:{time:{value:0},period:{value:0},topColor:{value:new T.Color()},edge:{value:new T.Color()},
-      cloudTop:{value:new T.Color()},cloudBase:{value:new T.Color()}},side:T.BackSide,depthWrite:false,
+      cloudTop:{value:new T.Color()},cloudBase:{value:new T.Color()},cloudShade:{value:new T.Color()},
+      haloGain:{value:1},cloudAlpha:{value:1},warmBand:{value:0},shadeMix:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
       void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`varying vec3 dir;uniform float time,period;
-      uniform vec3 topColor,edge,cloudTop,cloudBase;
+    fragmentShader:`varying vec3 dir;uniform float time,period,haloGain,cloudAlpha,warmBand,shadeMix;
+      uniform vec3 topColor,edge,cloudTop,cloudBase,cloudShade;
       float hash(vec2 p){
         vec3 p3=fract(vec3(p.xyx)*.1031);
         p3+=dot(p3,p3.yzx+33.33);
@@ -24,6 +25,8 @@ export function horizon(scene,updates) {
         vec3 d=normalize(dir);
         float h=clamp(d.y,0.,1.);
         vec3 sky=mix(edge,topColor,smoothstep(.01,.54,h));
+        // 地平线一条很薄的暖色气带，模仿海报里“蓝天—暖雾—海面”的层次，而不是用高亮白提亮。
+        sky+=vec3(1.,.78,.6)*warmBand*exp(-h*16.);
         if(period>1.5){
           // 八面体上半球投影，星点随方向固定，避免镜头环绕时经度接缝闪烁。
           vec2 p=190.*d.xz/(abs(d.x)+h+abs(d.z));
@@ -44,14 +47,22 @@ export function horizon(scene,updates) {
         float clouds=max(smoothstep(.535,.685,f),smoothstep(.66,.82,wisp)*.42);
         vec3 sun=normalize(vec3(.16,period<.5?.33:period<1.5?.175:.39,-1.));
         float radius=distance(d,sun);
+        // 沿太阳方向再采样一次云密度：朝太阳一侧密度下降说明是迎光面，反之是背光面。
+        // 只多三次噪声采样就能得到手绘式的亮面/暗面分区，避免云层一片纯白。
+        vec2 sv=uv+normalize(sun.xz)*.32;
+        float f2=.55*noise(sv)+.26*noise(sv*2.13)+.13*noise(sv*4.7)+.06*f;
+        float lit=clamp(.5+(f-f2)*3.4,0.,1.);
         vec3 cloud=mix(cloudBase,cloudTop,smoothstep(0.,.54,h));
+        cloud=mix(cloud,cloudShade,shadeMix*(1.-lit));
         if(d.y<.01)cloud=mix(cloudBase,cloudTop,f);
         // 太阳/月亮附近云层增加微弱前向散射银边/金边
         vec3 rimCol=period>1.5?vec3(.42,.74,1.):vec3(1.,.86,.62);
         cloud+=rimCol*exp(-radius*3.8)*.26;
-        sky=mix(sky,cloud,max(clouds*(period>1.5?.60:1.),1.-smoothstep(-.2,.06,d.y)));
+        sky=mix(sky,cloud,max(clouds*cloudAlpha,1.-smoothstep(-.2,.06,d.y)));
         vec3 halo=period>1.5?vec3(.26,.65,1.):vec3(1.,.64,.26);
-        sky+=halo*(.36*exp(-radius*4.8)+.42*exp(-radius*15.)+.18*exp(-radius*2.2));
+        // 光晕叠在云上时减半，并按时段调增益：晴天云已经很亮，再叠宽光晕会把地平线全部过曝成白色。
+        float glare=.36*exp(-radius*4.8)+.42*exp(-radius*15.)+.18*exp(-radius*2.2);
+        sky+=halo*glare*haloGain*(1.-.5*clouds);
         float disk=1.-smoothstep(.058,.062,radius);
         vec3 diskCol=period>1.5?vec3(.88,.98,1.):vec3(1.,.99,.85);
         if(period>1.5&&disk>.01){
@@ -69,9 +80,20 @@ export function horizon(scene,updates) {
     // 本着色器直接输出显示颜色，调色板按 sRGB 读取，和首页画布保持一致。
     const u=dome.material.uniforms;
     u.period.value=i;
-    for(const [key,hex] of Object.entries({edge:p.sky[2],topColor:p.sky[i===0?1:0],cloudTop:p.cloud[0],cloudBase:p.cloud[i?2:1]})){
-      u[key].value.set(hex).convertLinearToSRGB();
-    }
+    // 晴空时段单独用广场调色：首页画布的浅青地平线在三维全景里占比太大，会显得刺眼。
+    // 用更沉的天蓝、米白而非纯白的云顶和蓝紫云影，走吉卜力式的冷暖对比。
+    const day=i===0;
+    const colors={
+      edge:day?'#86c9e4':p.sky[2],topColor:day?'#2b88d2':p.sky[0],
+      cloudTop:day?'#fbf4e6':p.cloud[0],cloudBase:day?'#c4dcef':p.cloud[i?2:1],
+      cloudShade:day?'#8fa9cc':i===1?'#9c6a8e':'#22396b'
+    };
+    for(const [key,hex] of Object.entries(colors))u[key].value.set(hex).convertLinearToSRGB();
+    u.haloGain.value=[.42,1,1][i];
+    u.cloudAlpha.value=[.86,1,.6][i];
+    u.warmBand.value=[.07,0,0][i];
+    // 落日、星夜保持原有云色，只给晴天加云影层次。
+    u.shadeMix.value=[.62,0,0][i];
   };
 }
 
