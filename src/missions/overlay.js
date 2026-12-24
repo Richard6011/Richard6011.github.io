@@ -54,7 +54,8 @@ export function optics(root){
   return (camera,s,view,floor,temperature,humidity,record,center)=>{
     const w=overlay.clientWidth,h=overlay.clientHeight;
     if(!w||!h)return;
-    const ratio=Math.min(2.5,devicePixelRatio||1);
+    const coarse=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
+    const ratio=Math.min(coarse?2:2.5,devicePixelRatio||1);
     const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
     if(overlay.width!==pw||overlay.height!==ph){
       overlay.width=pw;overlay.height=ph;

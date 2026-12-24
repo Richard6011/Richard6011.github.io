@@ -10,8 +10,9 @@ export const panoramas=[
 export function paintSky(canvas,index){
   const c=canvas.getContext('2d'), p=panoramas[index];
   // 按画布实际 CSS 尺寸而非 innerWidth 计算，避免滚动页面出现滚动条后发生横向压缩插值变糊。
+  // 背景天幕仅在切换时段和缩放时重绘，属于静态 2D 画布，移动端也可以保持 2× 锐利且不拖慢帧率。
   const cssW=canvas.clientWidth||innerWidth,cssH=canvas.clientHeight||innerHeight;
-  const ratio=computePixelRatio(cssW,cssH);
+  const ratio=computePixelRatio(cssW,cssH,{mode:'2d'});
   const w=canvas.width=Math.round(cssW*ratio),h=canvas.height=Math.round(cssH*ratio);
   const u=Math.min(w/1.45,h), horizon=h*(w<h?.5:.68);
   let seed=1927;

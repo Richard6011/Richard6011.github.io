@@ -3,6 +3,7 @@ import {gallery} from '../data.js';
 import {Shapes,glow,random} from './shapes.js';
 import {hall,prints,tripod} from './gallery-layout.js';
 import {decal} from '../missions/stage.js';
+import {isCoarsePointer,textureAnisotropy} from './resolution.js';
 import bay from './prints/bay.webp';
 import bridge from './prints/bridge.webp';
 import maple from './prints/maple.webp';
@@ -79,16 +80,17 @@ function exhibition(s,texture){
     layer(0x6f3823,width+.44,height+.44,.12,-.087);
     layer(brass,width+.35,height+.35,.04,-.039);
     layer(cream,width+.31,height+.31,.025,-.018);
-    // 线上优先加载 1280px 高清原图；file:// 离线打开或资源加载失败时回退内嵌底片，兼顾清晰度与离线浏览。
-    const online=typeof location!=='undefined'&&/^https?:$/.test(location.protocol);
+    // 桌面端在线优先加载 1280px 高清原图；移动端或 file:// 离线打开使用内嵌底片以节省显存带宽并保帧率（点开灯箱仍看高清原图）。
+    const useHd=!isCoarsePointer()&&typeof location!=='undefined'&&/^https?:$/.test(location.protocol);
+    const anisotropy=textureAnisotropy();
     const mat=new T.MeshBasicMaterial();
-    const map=loader.load(online?'./assets/gallery/'+id+'.webp':photos[id],undefined,undefined,()=>{
-      if(!online)return;
+    const map=loader.load(useHd?'./assets/gallery/'+id+'.webp':photos[id],undefined,undefined,()=>{
+      if(!useHd)return;
       const fallback=loader.load(photos[id]);
-      fallback.colorSpace=T.SRGBColorSpace;fallback.anisotropy=8;
+      fallback.colorSpace=T.SRGBColorSpace;fallback.anisotropy=anisotropy;
       mat.map=fallback;mat.needsUpdate=true;
     });
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=anisotropy;
     mat.map=map;
     // 展品本身不被天空光染色，夜景和室内都能看清原片。
     const picture=new T.Mesh(new T.PlaneGeometry(width,height),mat);

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {Shapes,glowTexture} from '../world/shapes.js';
+import {isCoarsePointer,textureAnisotropy} from '../world/resolution.js';
 
 // 固定赛台只烘焙一张阴影图，运动部件另用接触阴影，避免拖尾。
 export function studio(scene,extent,background=0x132836,width=extent*1.53,depth=width){
@@ -18,13 +19,14 @@ export function studio(scene,extent,background=0x132836,width=extent*1.53,depth=
   pad.finish();
 }
 export function decal(parent,text,{width,height,x=0,y=0,z=0,color='#e9feff',bg='',yaw=0,flat=false,size=86}){
-  // 2× 分辨率绘制 3D 招牌与标字，配合 8× 各向异性过滤，斜视和近距离观看都不糊。
-  const c=document.createElement('canvas');c.width=1024;c.height=256;
+  // 桌面端 2× 分辨率 + 8× 各向异性提升招牌文字锐度，移动端维持 1× + 4× 兼顾帧率与显存。
+  const coarse=isCoarsePointer(),scale=coarse?1:2;
+  const c=document.createElement('canvas');c.width=512*scale;c.height=128*scale;
   const ctx=c.getContext('2d');
   if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height)}
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+(size*2)+'px "Microsoft YaHei",Arial,sans-serif';
-  ctx.fillStyle=color;ctx.fillText(text,512,136,982);
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+(size*scale)+'px "Microsoft YaHei",Arial,sans-serif';
+  ctx.fillStyle=color;ctx.fillText(text,256*scale,68*scale,491*scale);
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=textureAnisotropy(coarse);
   const tag=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
   tag.position.set(x,y,z);tag.rotation.set(flat?-Math.PI/2:0,yaw,0,'YXZ');parent.add(tag);
   return tag;

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {Shapes,glow,glowTexture} from '../world/shapes.js';
+import {isCoarsePointer,textureAnisotropy} from '../world/resolution.js';
 
 const red=0xe9361d,orange=0xff792b,ivory=0xfff5d6,steel=0x203854,black=0x0b2034,glass=0x14456a;
 const xAxis=[0,0,Math.PI/2],zAxis=[Math.PI/2,0,0];
@@ -12,13 +13,14 @@ function onTrack(node,d){
 }
 
 function destination(parent,x,y,z,w,h,text,bg,fg,side=false){
-  // 提高车牌画布分辨率并启用各向异性过滤，避免斜看车头和车身铭牌时 mipmap 糊化。
-  const panel=document.createElement('canvas');panel.width=1024;panel.height=256;
+  // 桌面端用 1024×256 + 8× 各向异性保证斜视清晰，移动端用 512×128 + 4× 节省显存带宽。
+  const coarse=isCoarsePointer(),scale=coarse?1:2;
+  const panel=document.createElement('canvas');panel.width=512*scale;panel.height=128*scale;
   const c=panel.getContext('2d');
-  c.fillStyle=bg;c.fillRect(0,0,1024,256);
+  c.fillStyle=bg;c.fillRect(0,0,panel.width,panel.height);
   c.textAlign='center';c.textBaseline='middle';
-  c.fillStyle=fg;c.font='bold 164px "Microsoft Yahei",sans-serif';c.fillText(text,512,136,990);
-  const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+  c.fillStyle=fg;c.font='bold '+(82*scale)+'px "Microsoft Yahei",sans-serif';c.fillText(text,256*scale,68*scale,495*scale);
+  const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;map.anisotropy=textureAnisotropy(coarse);
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
   mesh.position.set(x,y,z);if(side)mesh.rotation.y=Math.PI/2;
   parent.add(mesh);

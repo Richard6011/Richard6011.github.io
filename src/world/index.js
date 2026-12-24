@@ -23,7 +23,8 @@ function plazaShadows(renderer,light){
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   light.castShadow=true;
-  const size=matchMedia('(pointer:coarse)').matches?1536:2048;
+  // 移动端维持 1024 阴影图减轻片元采样压力，桌面端保持 2048 高清阴影。
+  const size=matchMedia('(pointer:coarse)').matches?1024:2048;
   light.shadow.mapSize.set(size,size);
   const camera=light.shadow.camera;
   Object.assign(camera,{left:-61,right:61,top:61,bottom:-61,near:.5,far:220});

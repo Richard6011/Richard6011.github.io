@@ -1,40 +1,58 @@
-// 统一管理 2D/3D 画布渲染倍率，避免 2K/4K/Retina 屏被过低像素上限拉糊，同时防超大屏显存溢出。
+// 按设备端分离清晰度与帧率策略：桌面端优先原生高清，移动端控制像素填充量以保证流畅稳帧。
 export const RESOLUTION_DEFAULTS = {
   desktopMaxDpr: 2.5,
-  mobileMaxDpr: 2.5,
-  // 4K 原生为 3840×2160 ≈ 8.29M 像素；设为 8.5M 可完整覆盖 4K 原生渲染而不触发降采样。
+  // 移动端屏幕物理尺寸小、像素密度高，3D 实时渲染 1.5× 兼顾清晰与帧率，避免 GPU 过载掉帧。
+  mobileMaxDpr: 1.5,
+  // 静态/低频 2D 画布（如首屏背景天幕、小地图）只在尺寸或时段变化时重绘，移动端可用 2× 保持锐利。
+  mobile2dMaxDpr: 2,
+  // 4K 原生为 3840×2160 ≈ 8.29M 像素；桌面端设 8.5M 可完整覆盖 4K 原生渲染。
   desktopMaxPixels: 8_500_000,
-  // 旗舰手机高 DPR 屏约为 1170×2532 ≈ 3.0M 像素；设为 4.2M 保留清晰度的同时避免移动端过热。
-  mobileMaxPixels: 4_200_000,
+  // 移动端 3D 渲染控制在约 115 万像素内，比 2.5× 减少 60%+ 片段着色压力。
+  mobileMaxPixels: 1_150_000,
+  mobile2dMaxPixels: 2_600_000,
 };
 
 export function isCoarsePointer() {
   return typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
 }
 
+export function textureAnisotropy(coarse = isCoarsePointer()) {
+  return coarse ? 4 : 8;
+}
+
 export function computePixelRatio(width, height, options = {}) {
   const w = Math.max(1, Number(width) || 1);
   const h = Math.max(1, Number(height) || 1);
   const coarse = options.coarse ?? isCoarsePointer();
+  const is2d = options.mode === '2d';
   const dpr = Math.max(1, Number(options.dpr ?? (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1)) || 1);
-  const maxDpr = options.maxDpr ?? (coarse ? RESOLUTION_DEFAULTS.mobileMaxDpr : RESOLUTION_DEFAULTS.desktopMaxDpr);
-  const maxPixels = options.maxPixels ?? (coarse ? RESOLUTION_DEFAULTS.mobileMaxPixels : RESOLUTION_DEFAULTS.desktopMaxPixels);
+  const maxDpr = options.maxDpr ?? (
+    coarse
+      ? (is2d ? RESOLUTION_DEFAULTS.mobile2dMaxDpr : RESOLUTION_DEFAULTS.mobileMaxDpr)
+      : RESOLUTION_DEFAULTS.desktopMaxDpr
+  );
+  const maxPixels = options.maxPixels ?? (
+    coarse
+      ? (is2d ? RESOLUTION_DEFAULTS.mobile2dMaxPixels : RESOLUTION_DEFAULTS.mobileMaxPixels)
+      : RESOLUTION_DEFAULTS.desktopMaxPixels
+  );
   const scale = Math.max(0.5, Math.min(1, Number(options.scale ?? 1) || 1));
   const pixelCap = Math.sqrt(maxPixels / (w * h));
   return Math.max(0.5, Math.min(dpr, maxDpr, pixelCap) * scale);
 }
 
-// 温和的自适应渲染倍率控制器：跳过切屏尖峰和首次编译热身期，且下限锁在 0.85，防止画面掉成马赛克。
+// 自适应渲染倍率控制器：桌面端极保守（最低 0.85），移动端允许适度下探到 0.72 以优先守住流畅帧率。
 export function createResolutionScaler(options = {}) {
-  const warmupSeconds = options.warmupSeconds ?? 2.5;
+  const coarse = options.coarse ?? isCoarsePointer();
+  const warmupSeconds = options.warmupSeconds ?? (coarse ? 2.0 : 2.5);
   const windowSeconds = options.windowSeconds ?? 1.2;
   const maxSampleDt = options.maxSampleDt ?? 0.25;
-  const minScale = options.minScale ?? 0.85;
-  const dropFps = options.dropFps ?? 24;
-  const recoverFps = options.recoverFps ?? 38;
-  const dropWindows = options.dropWindows ?? 3;
+  const minScale = options.minScale ?? (coarse ? 0.72 : 0.85);
+  const dropFps = options.dropFps ?? (coarse ? 28 : 24);
+  const recoverFps = options.recoverFps ?? (coarse ? 46 : 38);
+  const dropWindows = options.dropWindows ?? (coarse ? 2 : 3);
   const recoverWindows = options.recoverWindows ?? 2;
-  const stepDown = options.stepDown ?? 0.94;
+  const stepDown = options.stepDown ?? (coarse ? 0.9 : 0.94);
   const stepUp = options.stepUp ?? 0.05;
 
   let scale = 1;
