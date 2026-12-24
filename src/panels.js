@@ -1,6 +1,6 @@
 import { profile } from './profile.js';
 import { mountGallery } from './gallery/viewer.js';
-import { locations, places, awards, notes, stations } from './data.js';
+import { locations, places, awards, notes, stations, ferris } from './data.js';
 import { mountLab } from './lab.js';
 import { icon } from './icons.js';
 
@@ -27,7 +27,12 @@ export function createPanels({sync,goTo,home,project,fly,fps,getGain,setGain}) {
     } else if(id==='about') {
       content.innerHTML=profile();
     } else if(id==='map') {
-      content.innerHTML=heading('STATION MAP','广场导览')+`<p>点站名直接到站，按 E 互动或看照片。按 F 开启无人机航拍，按 T 搭乘环线。<br>每组跳台的最高处藏着一颗星，落在台上就能收集。</p>
+      // 摩天轮在东北外圈，按钮略向右外移避免窄屏手机上与「1 智慧社区」相互压挡。
+      const mapPos=p=>p===ferris?{x:77,y:14}:{x:50+p.x*.785,y:50+p.z*.826};
+      const fDist=Math.hypot(ferris.x,ferris.z);
+      const fRing={x:50+ferris.x*38/fDist*.785,y:50+ferris.z*38/fDist*.826};
+      const fEnd=mapPos(ferris);
+      content.innerHTML=heading('STATION MAP','广场导览')+`<p>点站名直接到站，按 E 互动、看照片或乘坐摩天轮。按 F 开启无人机航拍，按 T 搭乘环线。<br>每组跳台的最高处藏着一颗星，落在台上就能收集。</p>
         <div class="map-actions">
           <button type="button" class="primary" id="start-aerial">${icon('expand')} 无人机航拍</button>
         </div>
@@ -35,8 +40,9 @@ export function createPanels({sync,goTo,home,project,fly,fps,getGain,setGain}) {
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <ellipse cx="50" cy="50" rx="31" ry="32"/>
             ${locations.map(p=>`<line x1="50" y1="50" x2="${50+p.x*.785}" y2="${50+p.z*.826}"/>`).join('')}
+            <line x1="${fRing.x.toFixed(1)}" y1="${fRing.y.toFixed(1)}" x2="${fEnd.x}" y2="${fEnd.y}" stroke-dasharray="1.8 1.2"/>
           </svg>
-          ${stations.map((p,i)=>`<button data-go="${p.id}" style="left:${50+p.x*.785}%;top:${50+p.z*.826}%">${i?i+' ':icon('pin')}${p.site}</button>`).join('')}
+          ${stations.map((p,i)=>{const pos=mapPos(p);return `<button data-go="${p.id}" style="left:${pos.x}%;top:${pos.y}%">${i?i+' ':icon('pin')}${p.site}</button>`}).join('')}
         </div>`;
       content.querySelector('#start-aerial').onclick=()=>close(()=>fly?.());
     } else if(id==='pause'){

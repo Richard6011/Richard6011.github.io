@@ -192,7 +192,7 @@ function paving(scene){
   disk.rotation.x=-Math.PI/2;disk.position.y=.004;disk.receiveShadow=true;scene.add(disk);
 }
 
-export function streets(scene,updates){
+export function streets(scene,updates,lamps){
   const rand=random(2609);
   paving(scene);skyline(scene,rand);
   locations.forEach((p,i)=>market(scene,p,i,rand));
@@ -207,5 +207,6 @@ export function streets(scene,updates){
     }
   }
   s.finish();
-  wheel(scene,updates);airship(scene,updates);
+  const ferrisWheel=wheel(scene,updates,lamps);airship(scene,updates);
+  return ferrisWheel;
 }

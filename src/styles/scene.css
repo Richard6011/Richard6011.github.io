@@ -152,8 +152,27 @@ footer{align-items:center}
   .scenery:after{background:linear-gradient(90deg,#092349b5,transparent 70%),linear-gradient(0deg,#051d40a1,transparent 22%)}
 }
 #radar{position:absolute;top:88px;left:2.8vw;width:144px;height:144px;filter:drop-shadow(0 4px 9px #13212b4a)}
-.flying #radar,.riding #radar,.riding #aim,.riding #joystick,.riding #jump,.riding #markers,.riding .walk-hint{display:none}
+.flying #radar,.riding #radar,.riding #aim,.riding #joystick,.riding #jump,.riding #markers,.riding .walk-hint,.riding #use{display:none}
 .alight{position:absolute;left:50%;bottom:6%;translate:-50%;color:var(--accent)}
+.ferris-ui{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.ferris-bar{display:flex;align-items:center;gap:10px;pointer-events:auto}
+.ferris-exit{background:#0b1a2ce0;border:1px solid #ffe29a88;color:var(--accent);font-weight:700;padding:0 22px;border-radius:999px}
+.ferris-exit kbd{background:var(--accent);color:var(--ink);border:0;font-weight:800;padding:2px 6px;border-radius:5px}
+.ferris-sky{border-radius:999px;font-weight:600}
+.ferris-exit:hover,.ferris-sky:hover{border-color:var(--accent);color:var(--accent)}
+.ferris-subhint{font-size:12px;color:#ffffffcc;background:#071426a6;padding:4px 12px;border-radius:999px;white-space:nowrap}
+.walk-canvas.ferris-grab{cursor:grab}
+.walk-canvas.dragging{cursor:grabbing}
+@media(pointer:coarse),(max-width:720px){
+  .ferris-ui{bottom:max(18px,env(safe-area-inset-bottom))}
+  .ferris-exit{padding:0 18px;min-height:42px;font-size:13px}
+  .ferris-sky{padding:0 14px;min-height:42px;font-size:13px}
+  .ferris-exit kbd,.ferris-subhint{display:none}
+}
+@media(max-height:520px){
+  .ferris-ui{bottom:max(12px,env(safe-area-inset-bottom))}
+  .ferris-subhint{display:none}
+}
 #star-count{position:absolute;top:230px;left:calc(2.8vw + 72px);translate:-50%;padding:5px 12px;background:#0c1b2bd9;color:var(--accent);font:600 13px Consolas,sans-serif;border-radius:25px}
 .flying #star-count,.riding #star-count{display:none}
 #train-hit{position:absolute;top:29%;left:54%;width:44%;height:31%;border-radius:33%}

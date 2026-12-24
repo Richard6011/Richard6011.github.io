@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {viewedPrint,hall} from './gallery-layout.js';
-import {stations,hub,gallery} from '../data.js';
+import {ferrisLayout,toFerrisWorld} from './ferris-layout.js';
+import {stations,hub,gallery,ferris} from '../data.js';
 import {radar} from './radar.js';
 
 // 地图与三维世界共享站点数据。鸟瞰中的标签用来前往该站，步行时则打开附近的展品。
@@ -41,9 +42,13 @@ export function worldHUD(markers,camera,open,travel){
     const print=viewedPrint(camera.position,ray.ray.direction);
     if(print){open('gallery',print.id);return true}
     const point=new T.Vector3();
+    const ferrisGate=toFerrisWorld(0,ferrisLayout.boardingZ);
     for(const {p,dist} of labels){
-      if(dist>10)continue;
-      const box=new T.Box3().setFromCenterAndSize(new T.Vector3(p.x,p.height*.5,p.z),new T.Vector3(3.55,p.height,3.55));
+      const limit=p===ferris?11:10;
+      if(dist>limit)continue;
+      const box=p===ferris
+        ?new T.Box3().setFromCenterAndSize(new T.Vector3(ferrisGate.x,1.4,ferrisGate.z),new T.Vector3(3.4,2.8,2.4))
+        :new T.Box3().setFromCenterAndSize(new T.Vector3(p.x,p.height*.5,p.z),new T.Vector3(3.55,p.height,3.55));
       if(ray.ray.intersectBox(box,point)){read(p);return true}
     }
     return false;
@@ -67,9 +72,11 @@ export function worldHUD(markers,camera,open,travel){
     labels.sort((a,b)=>a.dist-b.dist);
     for(const {p,point,button,dist} of labels){
       const dot=((p.x-pos.x)*forward.x+(p.z-pos.z)*forward.z)/Math.max(dist,.01);
-      const range=p===hub?6.5:p===gallery?10.5:9.6;
+      const range=p===hub?6.5:p===gallery?10.5:p===ferris?9.4:9.6;
       const byPrint=p===gallery&&(inside||frame);
-      if(!flying&&!next&&(byPrint||dist<range&&dot>.45))next=p;
+      // 摩天轮登舱台较近时，即使仰视轮体或贴近登舱口也允许直接触发乘坐提示。
+      const nearFerris=p===ferris&&(dist<4.4||(dist<range&&dot>.3));
+      if(!flying&&!next&&(byPrint||nearFerris||(p!==ferris&&dist<range&&dot>.45)))next=p;
       const x=w*(1+point.x)/2,y=h*(1-point.y)/2;
       const hideMarker=inside||(!flying&&p===gallery&&dist<11);
       const visible=!hideMarker&&Math.abs(point.z)<1&&x>(small?39:57)&&x<w-(small?39:57)&&y>(flying?45:small?99:128)&&y<h-35
@@ -85,7 +92,7 @@ export function worldHUD(markers,camera,open,travel){
       photo=frame;
       target=next;use.hidden=!next;
       if(next){
-        const action=next===hub?'打开导览':next.short?'体验'+next.short:'进入'+next.site;
+        const action=next===hub?'打开导览':next===ferris?'乘坐摩天轮':next.short?'体验'+next.short:'进入'+next.site;
         const text=next===gallery&&frame?'欣赏「'+frame.title+'」':action;
         use.textContent=(matchMedia('(pointer:coarse)').matches?'':'E　')+text;
       }

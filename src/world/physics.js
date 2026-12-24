@@ -1,5 +1,6 @@
 import { hallFloor } from './gallery-layout.js';
-import {locations,hub,gallery} from '../data.js';
+import { ferrisFloor, ferrisLayout } from './ferris-layout.js';
+import {locations,hub,gallery,ferris} from '../data.js';
 
 // 单位采用米和秒。行走、跑步、触屏、起跳和重力分别对齐参考站的主广场参数。
 // 每个物理子步不超过 1/100 秒，8.4 m/s 冲刺时也不会一步穿过窄花坛。
@@ -34,8 +35,12 @@ export function floorAt(x,z) {
     // 先投影到桥的局部坐标，半宽扣除人物半径，否则相机会穿过栏杆。
     return paths.some(p=>x*p.x+z*p.z>0 && Math.abs(x*p.z-z*p.x)<layout.bridge/2-pad)?0:Infinity;
   }
-  // 只在环廊外沿检测东侧展厅，沿环廊直走时不碰到建筑边界。
+  // 只在环廊外沿检测东侧展厅和东北侧摩天轮小路，沿环廊直走时不碰到建筑边界。
   if(x>39&&Math.abs(z)<10)return hallFloor(x,z,pad);
+  if(x>16&&z<-31){
+    const h=ferrisFloor(x,z,pad);
+    if(h!==Infinity)return h;
+  }
   for(const p of locations){
     const a=x-p.x,b=z-p.z,d=Math.hypot(a,b);
     if(d>layout.island-pad)continue;
@@ -50,7 +55,7 @@ export function floorAt(x,z) {
 
 export function spawn(site=hub){
   // 起点略偏西，正前方可直达 AIC。避开正中的轨道仪，第一次按 W 就能走完整座桥。
-  const d=site===hub?10.2:site===gallery?9:6.55;
+  const d=site===hub?10.2:site===gallery?9:site===ferris?ferrisLayout.spawnDist:6.55;
   const x=site===hub?-5.3:site.x-Math.sin(site.angle)*d,z=site.z+Math.cos(site.angle)*d;
   const goal=site===hub?locations[0]:site;
   return {x,z,yaw:Math.atan2(x-goal.x,z-goal.z),y:0,vy:0,ground:true,buffer:0,grace:0,stride:0};

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {stations,hub,gallery} from '../data.js';
+import {stations,hub,gallery,ferris} from '../data.js';
 import {advance,motion,queueJump,spawn,lookAngle} from './physics.js';
 
 const movementCodes=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space']);
@@ -32,7 +32,7 @@ export function walkingControls(camera,canvas,events){
     const site=stations.find(s=>s.id===id)??hub;
     // clear 会清空玩家的跳跃缓冲，第一次加载时也要先创建玩家。
     player=spawn(site);clear();yaw=player.yaw;
-    pitch=site===hub ? .075 : site===gallery ? .145 : -.02;
+    pitch=site===hub ? .075 : site===gallery ? .145 : site===ferris ? .16 : -.02;
     applyCamera();
   }
   visit('hub');

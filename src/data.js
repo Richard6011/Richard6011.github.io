@@ -14,7 +14,9 @@ export const places=locations.filter(p=>p.short);
 export const hub={id:'hub',site:'星轨广场',x:0,z:0,height:6.8,angle:0};
 // 摄影馆从东侧环廊进入，保留原六座放射桥及其花坛、跳台和编号。
 export const gallery={id:'gallery',site:'摄影馆',x:47,z:0,height:6.9,angle:Math.PI/2};
-export const stops=[...locations,gallery];
+// 摩天轮位于东北外侧浮岛，由环廊东北角引出专用木栈小路连接，靠近可登舱观景。
+export const ferris={id:'ferris',site:'摩天轮',x:27,z:-45,height:5.4,angle:Math.atan2(27,45)};
+export const stops=[...locations,gallery,ferris];
 export const stations=[hub,...stops];
 
 export const awards=[

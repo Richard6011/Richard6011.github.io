@@ -262,7 +262,7 @@ export function platform(scene,texture,updates){
     if(i%20>=3&&i%20<=17){
       const b=a+circle/120;
       for(const d of [20.29,35.32,40.65]){
-        if(d===40.65&&(i%20<=5||i%20>=15||(i>=27&&i<=32)))continue;
+        if(d===40.65&&(i%20<=5||i%20>=15||(i>=27&&i<=32)||(i>=48&&i<=50)))continue;
         s.tube(metal,d*x,.49,d*z,.058,1);
         s.beam(brass,[d*x,1,d*z],[d*Math.sin(b),1,d*Math.cos(b)],.07);
       }
@@ -275,8 +275,8 @@ export function platform(scene,texture,updates){
     const seg=Math.floor(i/20), mod=i%20;
     const isGalleryGap=i>=26&&i<=34;
     if(mod===10){
-      // 东侧门厅沿环廊开口，路灯与观景拱门避开摄影馆入口。
-      if(i!==30){
+      // 东侧门厅与东北侧摩天轮小路均从环廊外沿开口，路灯与观景拱门避开两处入口。
+      if(i!==30&&i!==50){
         placeLamp(x*40.2,z*40.2,4.3);
         promenadeFurniture(s,a,'arch',ringTints[seg]);
       }

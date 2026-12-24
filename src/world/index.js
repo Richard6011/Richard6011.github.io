@@ -11,6 +11,7 @@ import { districts } from './districts.js';
 import { createExpress } from '../cover/index.js';
 import { createMission } from '../missions/index.js';
 import { passenger } from './transit.js';
+import { ferrisPassenger } from './ferris-ride.js';
 import { streets } from './streets.js';
 import { starHunt } from './stars.js';
 import { createAerial } from './aerial.js';
@@ -43,11 +44,11 @@ function createScene(renderer){
   const carriage=railway(scene,updates);
   const lamps=platform(scene,texture,updates);exhibits(scene,texture,updates);
   districts(scene,texture,updates);
-  streets(scene,updates);
+  const ferrisWheel=streets(scene,updates,lamps);
   pavilion(scene,texture);
   scene.traverse(obj=>{if(obj.isMesh&&obj.material?.isMeshStandardMaterial)obj.receiveShadow=true});
   const setSky=plazaLighting(scene,updates,texture,lamps,sky,ambient,light,rim,renderer);
-  return {scene,updates,carriage,setSky};
+  return {scene,updates,carriage,ferrisWheel,setSky};
 }
 
 // 世界按需创建一次。切换鸟瞰只改镜头，位置、跳跃和场景时间完整保留。
@@ -65,14 +66,21 @@ function createMap(renderer,viewport,markers,open,waterSound){
   canvas.className='walk-canvas';
   viewport.append(canvas);
   const camera=new T.PerspectiveCamera(68,1,.075,480);
-  const {scene,updates,carriage,setSky}=createScene(renderer);
+  const {scene,updates,carriage,ferrisWheel,setSky}=createScene(renderer);
   const rider=passenger(carriage,camera,canvas);
   const collect=starHunt(scene);
-  let riding=false;
+  let riding=false,ferrisRiding=false;
   let active=false,flying=false,raf,last=0,clock=0,w=0,h=0;
-  const hud=worldHUD(markers,camera,open,id=>{visit(id);controls.lock()});
+  const hud=worldHUD(markers,camera,(name,photo)=>{
+    if(name==='ferris')setFerrisRide(true);
+    else open(name,photo);
+  },id=>{visit(id);controls.lock()});
   const controls=walkingControls(camera,canvas,{
     pick:hud.pick, interact:hud.interact, mouseMode:hud.mouseMode, pause:()=>open('pause')
+  });
+  const ferrisRider=ferrisPassenger(ferrisWheel,camera,canvas,{
+    onExit:()=>{if(ferrisRiding)setFerrisRide(false)},
+    onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()}
   });
   const aerial=createAerial(camera,canvas,renderer,{
     onExit:()=>{if(flying){setFlight(false);if(active)controls.lock()}},
@@ -105,25 +113,42 @@ function createMap(renderer,viewport,markers,open,waterSound){
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
-    camera.fov=flying?56:riding?71:w<h?77:68;
+    camera.fov=flying?56:ferrisRiding?(w<h?78:72):riding?71:w<h?77:68;
     camera.near=flying?.4:.075;
     camera.far=flying?520:480;
     camera.updateProjectionMatrix();
-    // 航拍相机离场景更远，缩小雾密度以保留完整天际线、浮空花岛与双环列车。
-    scene.fog.density=flying ? .0032 : riding?.0056:.0074;
+    // 航拍与摩天轮高空视角离场景更远，适度降低雾密度以保留完整天际线、浮空花岛与双环列车。
+    scene.fog.density=flying ? .0032 : ferrisRiding ? .0046 : riding?.0056:.0074;
   }
   function setFlight(next){
-    flying=next;hud.flight(next);aerial.show(next);controls.enable(active&&!flying&&!riding);resize();
+    if(next&&ferrisRiding){ferrisRiding=false;ferrisRider.show(false)}
+    flying=next;hud.flight(next);aerial.show(next);controls.enable(active&&!flying&&!riding&&!ferrisRiding);resize();
   }
   function setRide(next){
+    if(next&&ferrisRiding){ferrisRiding=false;ferrisRider.show(false)}
     riding=next;rider.show(next);
     setFlight(false);
     if(!next){controls.visit(rider.station);if(active)controls.lock()}
   }
+  function setFerrisRide(next){
+    if(ferrisRiding===next)return;
+    if(next){
+      if(riding){riding=false;rider.show(false)}
+      if(flying){flying=false;hud.flight(false);aerial.show(false)}
+    }
+    ferrisRiding=next;
+    ferrisRider.show(next);
+    controls.enable(active&&!flying&&!riding&&!ferrisRiding);
+    if(!next){controls.visit('ferris');if(active)controls.lock()}
+    resize();
+  }
   function visit(id){
-    if(riding){riding=false;rider.show(false);controls.enable(active)}
+    if(riding){riding=false;rider.show(false)}
+    if(ferrisRiding){ferrisRiding=false;ferrisRider.show(false)}
     if(flying)setFlight(false);
+    controls.enable(active);
     controls.visit(id);
+    resize();
   }
   function frame(time){
     if(!active)return;
@@ -138,20 +163,22 @@ function createMap(renderer,viewport,markers,open,waterSound){
     const step=dt;clock+=step;
     // 第四个参数保留真实帧间隔，供喷泉等需要独立于场景时钟的效果使用。
     for(const update of updates)update(clock,step,camera,dt);
-    collect(clock,step,flying||riding?null:controls.position);
+    collect(clock,step,flying||riding||ferrisRiding?null:controls.position);
     if(riding)rider.move(dt);
+    if(ferrisRiding)ferrisRider.move(dt);
     if(flying)aerial.update(dt);
-    waterSound(flying||riding?Infinity:Math.hypot(camera.position.x,camera.position.z));
+    waterSound(flying||riding||ferrisRiding?Infinity:Math.hypot(camera.position.x,camera.position.z));
     renderer.render(scene,camera);
     if(flying)aerial.afterRender();
-    if(!riding)hud.update(w,h);
+    if(!riding&&!ferrisRiding)hud.update(w,h);
   }
   function setActive(on){
     if(active===on)return;
     // 暂停、切后台或打开导览时释放触摸捕获，恢复时保留已经转好的方向。
     if(riding)rider.enable(on);
+    if(ferrisRiding)ferrisRider.enable(on);
     if(!on)waterSound();
-    active=on;controls.enable(on&&!flying&&!riding);cancelAnimationFrame(raf);
+    active=on;controls.enable(on&&!flying&&!riding&&!ferrisRiding);cancelAnimationFrame(raf);
     if(on){
       canvas.append(renderer.domElement);
       // 仅在漫游场景启用 ACES 色调映射，提升灯晕、天空与金属高光质感，切回封面/任务时还原。
@@ -168,7 +195,7 @@ function createMap(renderer,viewport,markers,open,waterSound){
   return {
     active:setActive,setSky,visit,lock:controls.lock,
     toggleRide(){setRide(!riding)},
-    toggleFly(){if(riding){riding=false;rider.show(false)}setFlight(!flying);if(!flying)controls.lock()},
+    toggleFly(){if(riding){riding=false;rider.show(false)}if(ferrisRiding){ferrisRiding=false;ferrisRider.show(false)}setFlight(!flying);if(!flying)controls.lock()},
     get fps(){return framesPerSecond},
     setGain:controls.setGain,get gain(){return controls.gain}
   };
