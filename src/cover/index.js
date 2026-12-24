@@ -57,7 +57,7 @@ export function createExpress(renderer){
   const ambient=new T.HemisphereLight(0xffffff,0xd2c7d1,1.8),sun=new T.DirectionalLight(0xffffff,2.41);
   sun.position.set(4,10,6);
   scene.add(ambient,sun);
-  const updates=[train(scene),viaduct(scene),beacon(scene),gulls(scene)];
+  const roll=train(scene),track=viaduct(scene),island=beacon(scene),birds=gulls(scene);
   const reduce=matchMedia('(prefers-reduced-motion:reduce)');
   scene.fog=new T.FogExp2(0xa3d7f7,.0125);
   function resize(){
@@ -74,15 +74,20 @@ export function createExpress(renderer){
     raf=requestAnimationFrame(draw);
     if(t-last<16)return;
     const dt=Math.min(.15,(t-last)/1000);last=t;
-    if(!reduce.matches)clock+=dt;
+    const calm=reduce.matches;
+    // 减弱动态效果（Windows 关闭“动画效果”时浏览器也会触发）只关闭镜头摇晃和鼠标视差。
+    // 列车行进是封面的核心内容，不随系统设置停摆或减速，否则用户会误以为页面卡住。
+    clock+=dt;
+    if(calm){mx=0;my=0}
     const ease=1-Math.exp(-dt*4);
     px+=(mx-px)*ease;py+=(my-py)*ease;
     const ratio=camera.aspect;
     const distance=ratio<1?Math.max(16,10.4/ratio):14.6/Math.min(1.18,ratio/1.42);
-    const a=.644+px*.205+Math.sin(clock*.22)*.028;
-    camera.position.set(Math.sin(a)*distance,2.18+distance*(.219+py*.093)+.087*Math.sin(clock*1.24),3.55+Math.cos(a)*distance);
+    const sway=calm?0:1;
+    const a=.644+px*.205+sway*Math.sin(clock*.22)*.028;
+    camera.position.set(Math.sin(a)*distance,2.18+distance*(.219+py*.093)+sway*.087*Math.sin(clock*1.24),3.55+Math.cos(a)*distance);
     camera.lookAt(0,1.71,3.55);
-    for(const move of updates)move(clock);
+    roll(clock);track(clock);island(clock);birds(clock);
     renderer.render(scene,camera);
   }
   window.addEventListener('pointermove',e=>{

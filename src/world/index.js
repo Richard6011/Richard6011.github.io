@@ -69,7 +69,6 @@ function createMap(renderer,viewport,markers,open,waterSound){
   const collect=starHunt(scene);
   let riding=false;
   let active=false,flying=false,raf,last=0,clock=0,w=0,h=0;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const hud=worldHUD(markers,camera,open,id=>{visit(id);controls.lock()});
   const controls=walkingControls(camera,canvas,{
     pick:hud.pick, interact:hud.interact, mouseMode:hud.mouseMode, pause:()=>open('pause')
@@ -133,8 +132,10 @@ function createMap(renderer,viewport,markers,open,waterSound){
     adapt(elapsedSeconds);
     const dt=Math.max(0,Math.min(elapsedSeconds,.24));
     last=time;controls.move(dt);
-    const step=reduce.matches&&!riding?0:dt;clock+=step;
-    // 第四个参数保留真实帧间隔。减少动态时主场景停摆，喷泉只让水面细纹缓慢流动。
+    // 不再因 prefers-reduced-motion 把场景时钟归零：Windows 关闭“动画效果”就会触发该设置，
+    // 之前会让列车、摩天轮整图冻结。减弱动态只保留在镜头晃动、烟花等装饰效果上。
+    const step=dt;clock+=step;
+    // 第四个参数保留真实帧间隔，供喷泉等需要独立于场景时钟的效果使用。
     for(const update of updates)update(clock,step,camera,dt);
     collect(clock,step,flying||riding?null:controls.position);
     if(riding)rider.move(dt);
