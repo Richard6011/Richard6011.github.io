@@ -15,7 +15,8 @@ const $=selector=>document.querySelector(selector);
 const viewport=$('#viewport'), stage=$('#mission');
 drawIcons();
 const waterSound=soundscape($('#audio'));
-let engine,world,express,mission,landing,noticeTimer,sky=0,wasAtHome=true,savedScrollY=0;
+// 默认从星夜环线（索引 2）开场，与下方深海蓝滚动叙事区色调自然衔接。
+let engine,world,express,mission,landing,noticeTimer,sky=2,wasAtHome=true,savedScrollY=0;
 const walking=()=>!viewport.hidden;
 const panels=createPanels({
   sync,goTo:enter,home:()=>home(true),project,
