@@ -9,7 +9,12 @@ export function radar(){
     if(fill){c.fillStyle=color;c.fill()}else{c.strokeStyle=color;c.stroke()}
   };
   function draw(pos,front){
-    c.setTransform(1,0,0,1,144,144);c.clearRect(-144,-144,288,288);
+    // 同步高分屏物理像素尺寸，保持 288 逻辑坐标系不变，避免小地图线条与数字发虚。
+    const css=el.clientWidth||144,dpr=Math.min(2.5,typeof devicePixelRatio==='number'?devicePixelRatio:1);
+    const size=Math.max(288,Math.round(css*dpr));
+    if(el.width!==size||el.height!==size){el.width=size;el.height=size}
+    const s=size/288;
+    c.setTransform(s,0,0,s,size/2,size/2);c.clearRect(-144,-144,288,288);
     dot(0,0,139,'#071c31cc');c.lineWidth=2;dot(0,0,137,'#ffefc688',false);
     const k=2.08;
     c.lineWidth=10;dot(0,0,38*k,'#385566',false);

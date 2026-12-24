@@ -77,7 +77,7 @@ export function telemetryScreen(s){
   s.soft(ink,.021,.073,.107,.148,.092,.014);
   for(const k of sides)for(const j of sides)s.tube(metal,.021+.068*k,.073+.04*j,.115,.002,.003,axle);
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=288;
-  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
   const screen=new T.Mesh(new T.PlaneGeometry(.13,.074),new T.MeshBasicMaterial({map}));
   screen.position.set(.021,.073,.115);s.node.add(screen);
   let last='';

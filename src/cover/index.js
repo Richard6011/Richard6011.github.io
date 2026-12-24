@@ -2,6 +2,7 @@ import * as T from 'three';
 import {train,viaduct} from './train.js';
 import {panoramas} from './sky.js';
 import {Shapes} from '../world/shapes.js';
+import {computePixelRatio} from '../world/resolution.js';
 
 // 伸展、收拢翅膀时绕肩部旋转。用不同的振翅周期打散小群飞鸟的节奏。
 function gulls(scene){
@@ -62,8 +63,10 @@ export function createExpress(renderer){
   scene.fog=new T.FogExp2(0xa3d7f7,.0125);
   function resize(){
     if(!running)return;
-    const w=innerWidth,h=innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,Math.sqrt(2400000/(w*h))));
+    // 取容器真实 CSS 尺寸，与 #weather 一致实现 1:1 物理像素对齐，杜绝滚动条导致的拉伸模糊。
+    const w=host.clientWidth||innerWidth,h=host.clientHeight||innerHeight;
+    if(!w||!h)return;
+    renderer.setPixelRatio(computePixelRatio(w,h));
     renderer.setSize(w,h,false);
     camera.aspect=w/h;camera.fov=w<h?56:43;
     // 偏移投影视锥给左边标题留空，保持车头的透视比例，不用压扁三维画面。

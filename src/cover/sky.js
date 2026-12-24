@@ -1,3 +1,5 @@
+import { computePixelRatio } from '../world/resolution.js';
+
 // 三组调色同时用于远景、车身环境光与雾。远景只在切换时段和窗口尺寸改变时重绘。
 export const panoramas=[
   {name:'晴空海岸',sky:['#1065b5','#33ade6','#a1efff','#fff7ce'],glow:'#fff2ac',cloud:['#fffef2','#cef3ff','#89c8ee'],sea:['#69dbeb','#168ac0','#0e5c98'],land:['#8bc8da','#50a7c5','#27799d'],fill:0xd6ecff,sun:0xfff1d9,fog:0xb7e4f6},
@@ -7,8 +9,10 @@ export const panoramas=[
 
 export function paintSky(canvas,index){
   const c=canvas.getContext('2d'), p=panoramas[index];
-  const ratio=Math.min(1.6,devicePixelRatio,2200/innerWidth);
-  const w=canvas.width=Math.round(innerWidth*ratio),h=canvas.height=Math.round(innerHeight*ratio);
+  // 按画布实际 CSS 尺寸而非 innerWidth 计算，避免滚动页面出现滚动条后发生横向压缩插值变糊。
+  const cssW=canvas.clientWidth||innerWidth,cssH=canvas.clientHeight||innerHeight;
+  const ratio=computePixelRatio(cssW,cssH);
+  const w=canvas.width=Math.round(cssW*ratio),h=canvas.height=Math.round(cssH*ratio);
   const u=Math.min(w/1.45,h), horizon=h*(w<h?.5:.68);
   let seed=1927;
   const rand=()=>{seed=Math.imul(16807,seed)>>>0;return seed/4294967296};

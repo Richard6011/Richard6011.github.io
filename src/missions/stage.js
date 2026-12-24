@@ -18,12 +18,13 @@ export function studio(scene,extent,background=0x132836,width=extent*1.53,depth=
   pad.finish();
 }
 export function decal(parent,text,{width,height,x=0,y=0,z=0,color='#e9feff',bg='',yaw=0,flat=false,size=86}){
-  const c=document.createElement('canvas');c.width=512;c.height=128;
+  // 2× 分辨率绘制 3D 招牌与标字，配合 8× 各向异性过滤，斜视和近距离观看都不糊。
+  const c=document.createElement('canvas');c.width=1024;c.height=256;
   const ctx=c.getContext('2d');
   if(bg){ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height)}
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+size+'px "Microsoft YaHei",Arial,sans-serif';
-  ctx.fillStyle=color;ctx.fillText(text,256,68,491);
-  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+(size*2)+'px "Microsoft YaHei",Arial,sans-serif';
+  ctx.fillStyle=color;ctx.fillText(text,512,136,982);
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
   const tag=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
   tag.position.set(x,y,z);tag.rotation.set(flat?-Math.PI/2:0,yaw,0,'YXZ');parent.add(tag);
   return tag;

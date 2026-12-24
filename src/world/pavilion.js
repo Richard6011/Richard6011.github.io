@@ -79,10 +79,19 @@ function exhibition(s,texture){
     layer(0x6f3823,width+.44,height+.44,.12,-.087);
     layer(brass,width+.35,height+.35,.04,-.039);
     layer(cream,width+.31,height+.31,.025,-.018);
-    const map=loader.load(photos[id]);
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    // 线上优先加载 1280px 高清原图；file:// 离线打开或资源加载失败时回退内嵌底片，兼顾清晰度与离线浏览。
+    const online=typeof location!=='undefined'&&/^https?:$/.test(location.protocol);
+    const mat=new T.MeshBasicMaterial();
+    const map=loader.load(online?'./assets/gallery/'+id+'.webp':photos[id],undefined,undefined,()=>{
+      if(!online)return;
+      const fallback=loader.load(photos[id]);
+      fallback.colorSpace=T.SRGBColorSpace;fallback.anisotropy=8;
+      mat.map=fallback;mat.needsUpdate=true;
+    });
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+    mat.map=map;
     // 展品本身不被天空光染色，夜景和室内都能看清原片。
-    const picture=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map}));
+    const picture=new T.Mesh(new T.PlaneGeometry(width,height),mat);
     picture.position.set(x,y,z);picture.rotation.y=yaw;group.add(picture);
     decal(group,title,{width:1.55,height:.29,x,y:y-height/2-.46,z,yaw,bg:'#183246',color:'#ffe6af',size:61});
     s.box(brass,x+.14*sin,3.8,z+.14*cos,1.1,.087,.24,[0,yaw,0]);

@@ -73,6 +73,17 @@ function changeSky(step=0){
 }
 changeSky();
 window.addEventListener('resize',()=>changeSky());
+// 首屏下方长内容挂载后可能出现滚动条，监听画布容器尺寸变化确保 #weather 与实际可视宽度 1:1 对齐。
+if(typeof ResizeObserver!=='undefined'){
+  let lastW=0,lastH=0;
+  new ResizeObserver(()=>{
+    const el=$('#weather');
+    if(!el||!el.clientWidth||!el.clientHeight)return;
+    if(el.clientWidth===lastW&&el.clientHeight===lastH)return;
+    lastW=el.clientWidth;lastH=el.clientHeight;
+    paintSky(el,sky);
+  }).observe($('#hero'));
+}
 document.querySelectorAll('.skies button').forEach((b,i)=>b.onclick=()=>changeSky(i?1:-1));
 
 function closeProject(){

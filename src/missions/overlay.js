@@ -54,10 +54,13 @@ export function optics(root){
   return (camera,s,view,floor,temperature,humidity,record,center)=>{
     const w=overlay.clientWidth,h=overlay.clientHeight;
     if(!w||!h)return;
-    const ratio=Math.min(2,devicePixelRatio);
-    if(overlay.width!==Math.floor(w*ratio)||overlay.height!==Math.floor(h*ratio)){
-      overlay.width=w*ratio;overlay.height=h*ratio;c.scale(ratio,ratio);
+    const ratio=Math.min(2.5,devicePixelRatio||1);
+    const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
+    if(overlay.width!==pw||overlay.height!==ph){
+      overlay.width=pw;overlay.height=ph;
     }
+    // 使用 setTransform 而非累积 scale，避免窗口微调后产生坐标漂移或亚像素模糊。
+    c.setTransform(ratio,0,0,ratio,0,0);
     c.clearRect(0,0,w,h);
     if(view===3)return;
     if(view!==1){

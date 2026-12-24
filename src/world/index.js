@@ -15,6 +15,7 @@ import { ferrisPassenger } from './ferris-ride.js';
 import { streets } from './streets.js';
 import { starHunt } from './stars.js';
 import { createAerial } from './aerial.js';
+import { computePixelRatio, createResolutionScaler } from './resolution.js';
 
 // 把固定建筑、树木的投影烘焙一次。动态列车、轨道仪和漂浮云不烘焙，避免残影或逐帧重绘阴影。
 function plazaShadows(renderer,light){
@@ -22,7 +23,7 @@ function plazaShadows(renderer,light){
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   light.castShadow=true;
-  const size=matchMedia('(pointer:coarse)').matches?1024:2048;
+  const size=matchMedia('(pointer:coarse)').matches?1536:2048;
   light.shadow.mapSize.set(size,size);
   const camera=light.shadow.camera;
   Object.assign(camera,{left:-61,right:61,top:61,bottom:-61,near:.5,far:220});
@@ -86,30 +87,16 @@ function createMap(renderer,viewport,markers,open,waterSound){
     onExit:()=>{if(flying){setFlight(false);if(active)controls.lock()}},
     onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()}
   });
-  // 只调整三维渲染分辨率，不缩放页面文字。连续慢帧才降档，避免单次编译着色器造成误判。
-  let frames=0,elapsed=0,scale=1,stable=0,framesPerSecond=0;
+  // 只调整三维渲染分辨率，不缩放页面文字。跳过切屏尖峰与热身期，连续慢帧才温和微调且不跌破 0.85。
+  const scaler=createResolutionScaler();
   function pixelRatio(){
-    return Math.min(devicePixelRatio||1,1.65,Math.sqrt(2100000/(w*h)))*scale;
-  }
-  function adapt(dt){
-    if(dt<=0)return;
-    frames++;elapsed+=dt;
-    if(frames<5||elapsed<1.1)return;
-    framesPerSecond=Math.round(frames/elapsed);
-    const old=scale;
-    if(framesPerSecond<32){
-      scale=Math.max(.54,scale*(framesPerSecond<16 ? .73 : .88));stable=0;
-    }else if(framesPerSecond>56){
-      if(++stable>=5){scale=Math.min(1,scale+.09);stable=0}
-    }else stable=0;
-    if(old!==scale)renderer.setPixelRatio(pixelRatio());
-    frames=elapsed=0;
+    return computePixelRatio(w,h,{scale:scaler.scale});
   }
   function resize(){
     if(!active)return;
     w=viewport.clientWidth;h=viewport.clientHeight;
     if(!w||!h)return;
-    // 限制实际绘制像素。高刷新屏依旧逐帧处理输入，避免在鼠标转向上人为限帧。
+    // 在 4K 及高分屏下保持原生清晰度，高刷新屏依旧逐帧处理输入，不在鼠标转向上人为限帧。
     renderer.setPixelRatio(pixelRatio());
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
@@ -117,8 +104,8 @@ function createMap(renderer,viewport,markers,open,waterSound){
     camera.near=flying?.4:.075;
     camera.far=flying?520:480;
     camera.updateProjectionMatrix();
-    // 航拍与摩天轮高空视角离场景更远，适度降低雾密度以保留完整天际线、浮空花岛与双环列车。
-    scene.fog.density=flying ? .0032 : ferrisRiding ? .0046 : riding?.0056:.0074;
+    // 适度收轻雾密度：保留云海远景层次的同时提升建筑、摩天轮与轨道轮廓的通透清晰度。
+    scene.fog.density=flying ? .0026 : ferrisRiding ? .0038 : riding?.0045:.0056;
   }
   function setFlight(next){
     if(next&&ferrisRiding){ferrisRiding=false;ferrisRider.show(false)}
@@ -155,7 +142,7 @@ function createMap(renderer,viewport,markers,open,waterSound){
     raf=requestAnimationFrame(frame);
     // 单次长掉帧不补算全部运动，避免浏览器切回前台时突然飞出一段路。
     const elapsedSeconds=(time-last)/1000;
-    adapt(elapsedSeconds);
+    if(scaler.sample(elapsedSeconds))renderer.setPixelRatio(pixelRatio());
     const dt=Math.max(0,Math.min(elapsedSeconds,.24));
     last=time;controls.move(dt);
     // 不再因 prefers-reduced-motion 把场景时钟归零：Windows 关闭“动画效果”就会触发该设置，
@@ -185,6 +172,7 @@ function createMap(renderer,viewport,markers,open,waterSound){
       renderer.toneMapping=T.ACESFilmicToneMapping;
       renderer.toneMappingExposure=1.06;
       renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+      scaler.resetWindow();
       resize();last=performance.now();raf=requestAnimationFrame(frame);
     }else{
       renderer.toneMapping=T.NoToneMapping;
@@ -196,7 +184,7 @@ function createMap(renderer,viewport,markers,open,waterSound){
     active:setActive,setSky,visit,lock:controls.lock,
     toggleRide(){setRide(!riding)},
     toggleFly(){if(riding){riding=false;rider.show(false)}if(ferrisRiding){ferrisRiding=false;ferrisRider.show(false)}setFlight(!flying);if(!flying)controls.lock()},
-    get fps(){return framesPerSecond},
+    get fps(){return scaler.fps},
     setGain:controls.setGain,get gain(){return controls.gain}
   };
 }

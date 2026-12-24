@@ -12,12 +12,13 @@ function onTrack(node,d){
 }
 
 function destination(parent,x,y,z,w,h,text,bg,fg,side=false){
-  const panel=document.createElement('canvas');panel.width=512;panel.height=128;
+  // 提高车牌画布分辨率并启用各向异性过滤，避免斜看车头和车身铭牌时 mipmap 糊化。
+  const panel=document.createElement('canvas');panel.width=1024;panel.height=256;
   const c=panel.getContext('2d');
-  c.fillStyle=bg;c.fillRect(0,0,512,128);
+  c.fillStyle=bg;c.fillRect(0,0,1024,256);
   c.textAlign='center';c.textBaseline='middle';
-  c.fillStyle=fg;c.font='bold 82px "Microsoft Yahei",sans-serif';c.fillText(text,256,68,495);
-  const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;
+  c.fillStyle=fg;c.font='bold 164px "Microsoft Yahei",sans-serif';c.fillText(text,512,136,990);
+  const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
   mesh.position.set(x,y,z);if(side)mesh.rotation.y=Math.PI/2;
   parent.add(mesh);
