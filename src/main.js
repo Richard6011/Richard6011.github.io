@@ -3,35 +3,42 @@ import './styles/scene.css';
 import './styles/panels.css';
 import './styles/mission.css';
 import './styles/gallery.css';
+import './styles/landing.css';
 import {icon,drawIcons} from './icons.js';
 import {soundscape} from './media.js';
 import {places} from './data.js';
 import {createPanels} from './panels.js';
 import {paintSky,panoramas} from './cover/sky.js';
+import {initLanding} from './landing.js';
 
 const $=selector=>document.querySelector(selector);
 const viewport=$('#viewport'), stage=$('#mission');
 drawIcons();
 const waterSound=soundscape($('#audio'));
-let engine,world,express,mission,noticeTimer,sky=0;
+let engine,world,express,mission,landing,noticeTimer,sky=0,wasAtHome=true,savedScrollY=0;
 const walking=()=>!viewport.hidden;
 const panels=createPanels({
-  sync,goTo:enter,home,project,
+  sync,goTo:enter,home:()=>home(true),project,
   fly:async()=>{if(!walking())await enter('hub');world?.toggleFly()},
   fps:()=>world?.fps,
   getGain:()=>world?.gain??1,
   setGain:value=>world?.setGain(value)
 });
 
-// 场景与顶层面板互斥。先停用旧场景，保留漫游位置，只有返回步行时才重新请求鼠标锁定。
+// 场景与顶层面板互斥。先停用旧场景，保留漫游位置；进入三维世界或赛场时记录并锁死页面滚动，退出时恢复原阅读位置。
 function sync(resume=false){
   const visible=!document.hidden&&!panels.isOpen();
   const inMap=walking()&&!mission, atHome=!walking()&&!mission;
-  $('#cover').hidden=$('header').hidden=$('.scenery').hidden=!atHome;
+  if(wasAtHome&&!atHome)savedScrollY=window.scrollY;
+  document.documentElement.classList.toggle('in-scene',!atHome);
+  $('#cover').hidden=$('header').hidden=!atHome;
   $('#hud').hidden=!inMap;stage.hidden=!mission;
-  express?.active(visible&&atHome);
+  if(!wasAtHome&&atHome&&savedScrollY)window.scrollTo({top:savedScrollY,behavior:'instant'});
+  wasAtHome=atHome;
+  express?.active(visible&&atHome&&(landing?.isHeroVisible()??true));
   world?.active(visible&&inMap);
   mission?.active(visible);
+  if(atHome)landing?.syncScroll();
   if(resume&&inMap&&visible)world.lock();
 }
 function announce(text,delay=3200){
@@ -98,34 +105,49 @@ async function enter(id='hub',ride=false){
     announce('');
   }catch(error){console.error(error);home();announce('漫游场景加载失败，请刷新重试。')}
 }
-function home(){viewport.hidden=true;announce('');sync()}
+function home(top=false){
+  if(top)savedScrollY=0;
+  viewport.hidden=true;announce('');sync();
+  if(top)window.scrollTo({top:0,behavior:'smooth'});
+}
 function toggleMenu(open){
   $('nav').classList.toggle('open',open);
   $('#menu').setAttribute('aria-expanded',String(open));
   $('#menu').setAttribute('aria-label',open?'关闭菜单':'打开菜单');
   $('#menu').innerHTML=icon(open?'close':'menu');
 }
-$('#brand').onclick=home;
+$('#brand').onclick=()=>home(true);
 $('#enter').onclick=()=>enter();
 $('#board').onclick=()=>enter('hub',true);
 $('#train-hit').onclick=()=>enter('hub',true);
 ready.then(()=>{
   $('#train-hit').hidden=!express;
   if(express)return;
-  // 显卡或浏览器关闭 WebGL 时保留可用的技术档案，避免访客把静止的远景误当成完整首页。
+  // 显卡或浏览器关闭 WebGL 时保留滚动履历和项目档案，避免访客把静止远景误当成完整首页。
   $('#board').hidden=true;
-  $('.hero p').innerHTML='你好，我是 <strong>Levi</strong>，我给机器人做视觉。<br>三维漫游需要 WebGL 2，可先浏览项目档案。';
+  $('.hero p').innerHTML='我是 <strong>Levi</strong>，主要做机器人视觉，也写上位机和嵌入式。<br>三维漫游需要 WebGL 2，页面下方可直接看项目与技术栈。';
   document.querySelectorAll('[data-action="projects"]').forEach(b=>b.innerHTML=icon('cube')+'项目档案');
 });
 $('#menu').onclick=()=>toggleMenu(!$('nav').classList.contains('open'));
+document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',()=>toggleMenu(false)));
 document.addEventListener('click',ev=>{
   if(!ev.composedPath().includes($('#menu')) && $('nav').classList.contains('open'))toggleMenu(false);
 });
 document.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>{
+  toggleMenu(false);
   const action=btn.dataset.action;
-  if(action==='home')home();
+  if(action==='home')home(true);
   else if(action==='projects')project();
   else panels.open(action);
+});
+landing=initLanding({
+  root:$('#landing-sections'),
+  header:$('header'),
+  progress:$('#scroll-progress'),
+  enter,
+  project,
+  openPanel:panels.open,
+  onHeroChange:()=>sync()
 });
 $('#fly').onclick=()=>world.toggleFly();
 $('#ride').onclick=()=>world.toggleRide();

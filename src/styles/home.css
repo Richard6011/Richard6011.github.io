@@ -1,10 +1,12 @@
 @font-face{font-family:Brush;src:url(./assets/brush.ttf) format("truetype");font-display:swap}
 @font-face{font-family:Sign;src:url(./assets/signature.ttf) format("truetype");font-display:swap}
-:root{color-scheme:dark;--paper:#fffaf0;--accent:#ffda86;--ink:#121e29;--gutter:clamp(32px,6.6vw,150px);--line:rgba(255,255,255,.24);font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif;color:var(--paper);background:#081320}
+:root{color-scheme:dark;--paper:#fffaf0;--accent:#ffda86;--ink:#121e29;--gutter:clamp(28px,6.2vw,136px);--line:rgba(255,255,255,.24);font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif;color:var(--paper);background:#07111d}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body,h1,h2,h3,p,figure{margin:0}
-body{overflow:hidden}
+/* 首页默认允许纵向滚动，使用 overflow-x: clip 避免破坏序章与作品展台的 position: sticky；进入三维场景后由 html.in-scene 锁死视口。 */
+html,body{background:#07111d;overflow-x:clip;scroll-behavior:smooth}
+html.in-scene,html.in-scene body{overflow:hidden;height:100vh;height:100dvh}
 button,input{font:inherit;accent-color:var(--accent)}
 button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;padding:0;-webkit-tap-highlight-color:transparent;transition:background-color .22s,transform .22s,color .22s,border-color .22s}
 button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:5px}
@@ -12,15 +14,17 @@ button:active{transform:scale(.96)}
 button:disabled{cursor:progress}
 svg{width:1.22em;height:1.22em;display:block}
 ::selection{background:#ffdb8c;color:#172638}
-#stage,.scenery,#viewport,#cover,#hud,.scenery:after,#weather{position:absolute;inset:0;width:100%;height:100%}
-#stage{height:100vh;height:100dvh;isolation:isolate;overflow:hidden}
+.scenery,.scenery:after,#weather{position:absolute;inset:0;width:100%;height:100%}
+#viewport,#hud{position:fixed;inset:0;width:100%;height:100%;z-index:20}
+#stage{position:relative;min-height:100vh;min-height:100dvh;isolation:isolate}
+html.in-scene #stage{height:100vh;height:100dvh;overflow:hidden}
 .scenery,#weather{pointer-events:none}
 header,.tools,nav,.hero-actions,.eyebrow,footer,.hud-bar{display:flex;align-items:center}
 header{position:absolute;top:0;left:0;width:100%;padding:clamp(16px,3.6vh,44px) 5.1vw 0;justify-content:space-between;z-index:4}
 #brand{position:relative;min-width:94px;justify-content:start;text-shadow:0 2px 15px #0004}
 #brand span{font:54px/.98 Sign,cursive;letter-spacing:-2.4px;transform:rotate(-7deg);margin-left:4px}
 #brand svg{position:absolute;top:40%;width:112px;left:-6px;height:auto;color:var(--accent)}
-nav{gap:clamp(34px,3.5vw,70px);position:absolute;left:50%;transform:translateX(-50%)}
+nav{gap:clamp(18px,2.4vw,46px);position:absolute;left:50%;transform:translateX(-50%)}
 nav button{font-size:clamp(14px,1.05vw,18px);font-weight:600;letter-spacing:.1em;position:relative;padding:12px 0;text-shadow:0 1px 8px #0006}
 nav button:after{content:"";position:absolute;left:50%;bottom:0;width:18px;height:2px;border-radius:2px;background:var(--accent);transform:translateX(-50%) scaleX(0);transition:transform .22s}
 nav button.active:after,nav button:hover:after{transform:translateX(-50%)}
@@ -64,4 +68,4 @@ kbd{border:1px solid #fff6;border-bottom-width:2px;border-radius:5px;background:
 .ticket span:nth-child(2){text-align:left;font-weight:bold;letter-spacing:.12em}
 .ticket [data-icon=arrow]{padding:7px 0 7px 16px;border-left:1px dashed #fff7}
 @keyframes reveal{from{opacity:0;translate:0 13px}to{opacity:1;translate:0 0}}
-#notice{position:absolute;top:17%;left:50%;translate:-50% 0;z-index:10;padding:13px 22px;max-width:90vw;border:1px solid var(--line);border-radius:18px;background:#091627ec;font-size:14px;text-align:center}
+#notice{position:fixed;top:17%;left:50%;translate:-50% 0;z-index:120;padding:13px 22px;max-width:90vw;border:1px solid var(--line);border-radius:18px;background:#091627ec;font-size:14px;text-align:center}
