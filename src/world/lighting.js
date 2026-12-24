@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {panoramas} from '../cover/sky.js';
 import {random} from './shapes.js';
+import {createAtmosphere} from './atmosphere.js';
 
 // 每组火花共享顶点缓冲。初速度沿球面分布，阻力逐渐减速，重力让尾迹下垂。
 function fireworks(scene,updates,texture){
@@ -52,23 +53,25 @@ export function plazaLighting(scene,updates,texture,lamps,sky,ambient,sun,rim,re
     size:5,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
   scene.add(halos);
   const fireworksGroup=fireworks(scene,updates,texture);
+  const setAtmosphere=createAtmosphere(scene,updates,texture,lamps,renderer);
   let previous=-1;
   return i=>{
     if(i===previous)return;
     previous=i;
     const p=panoramas[i];
     sky(i,p);
+    setAtmosphere(i);
     scene.background.set(p.fog);
     scene.fog.color.set(p.fog);
-    // 夜间保留近白色漫反射，时段色交给轮廓和远雾，避免深蓝光下橙色路牌变黑。
-    ambient.color.set(0xffffff).lerp(new T.Color(p.fill),[.38,.28,.31][i]);
-    ambient.groundColor.set([0xc7deed,0xf0c9c0,0xc6d5ff][i]);
-    ambient.intensity=[1.8,2.27,2.48][i];
-    sun.color.set(p.sun);sun.intensity=[2.26,2.27,1.88][i];
+    // 夜间适度收低泛光环境强度，把明暗对比交给路灯光池、霓虹与月光轮廓，同时避免路牌发黑。
+    ambient.color.set(0xffffff).lerp(new T.Color(p.fill),[.36,.32,.40][i]);
+    ambient.groundColor.set([0xc7deed,0xf0c9c0,0x8fb0f0][i]);
+    ambient.intensity=[1.62,1.98,1.88][i];
+    sun.color.set(p.sun);sun.intensity=[2.35,2.32,1.72][i];
     sun.position.set(16,[81,39,64][i],-81);
-    sun.shadow.intensity=[.78,.69,.55][i];
-    rim.color.set([0xfff2e3,0xffedcf,0xe6faff][i]);rim.intensity=[.55,.79,1.06][i];
-    halos.visible=i>0;halos.material.opacity=i===1?.61:1;
+    sun.shadow.intensity=[.82,.74,.62][i];
+    rim.color.set([0xfff2e3,0xffdfbe,0x9cecff][i]);rim.intensity=[.58,.86,1.18][i];
+    halos.visible=i>0;halos.material.opacity=i===1?.64:1;
     fireworksGroup.visible=i===2;
     renderer.shadowMap.needsUpdate=true;
   };

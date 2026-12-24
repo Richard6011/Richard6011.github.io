@@ -13,6 +13,87 @@ function annulus(parent,r,w,y,color,lit=false){
     lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color}));
   band.rotation.x=-Math.PI/2;band.position.y=y;parent.add(band);
 }
+// 环廊步道使用程序化放射木石拼花贴图，避免整圈 240 米的纯色平面显得单调粗糙。
+function ringBoardwalk(parent,r,w){
+  const c=document.createElement('canvas');c.width=c.height=1024;
+  const ctx=c.getContext('2d'),rand=random(409);
+  ctx.fillStyle='#a88665';ctx.fillRect(0,0,1024,1024);
+  for(let y=0;y<1024;y+=32){
+    ctx.fillStyle=['#b99572','#c19c78','#af8b6a','#be9975'][Math.floor(rand()*4)];
+    ctx.fillRect(0,y+1,1024,30);
+    ctx.fillStyle='rgba(75,52,36,.22)';ctx.fillRect(0,y,1024,1.5);
+    for(let x=0;x<1024;x+=128){
+      const off=(y/32)%2?64:0;
+      ctx.fillStyle='rgba(65,44,30,.24)';ctx.fillRect((x+off)%1024,y,2,32);
+    }
+  }
+  // 细微表面木纹噪点
+  for(let i=0;i<2400;i++){
+    ctx.fillStyle=i%2?'rgba(255,244,220,.08)':'rgba(56,36,20,.07)';
+    ctx.fillRect(rand()*1024,rand()*1024,10+rand()*36,1.2);
+  }
+  const map=new T.CanvasTexture(c);
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(9,9);map.anisotropy=8;
+  const band=new T.Mesh(new T.RingGeometry(r-w/2,r+w/2,160),
+    new T.MeshStandardMaterial({map,roughness:.84,metalness:.06}));
+  band.rotation.x=-Math.PI/2;band.position.y=0;band.receiveShadow=true;parent.add(band);
+}
+// 环廊外沿观景休憩点：长椅、黄铜望远镜或铁艺花箱，全部贴靠 r=40.15..40.4 栏杆边缘，不挤占步道。
+function promenadeFurniture(s,a,variant,tint){
+  const sin=Math.sin(a),cos=Math.cos(a);
+  const place=(rad,tang)=>[sin*rad+cos*tang,cos*rad-sin*tang];
+  if(variant==='bench'){
+    // 复古木质观景长椅（靠外护栏，椅背朝外、座位面朝广场）
+    const [bx,bz]=place(40.12,0);
+    const [rx,rz]=place(40.36,0);
+    s.box(0xb66c3e,bx,.46,bz,2.1,.09,.56,[0,a,0]);
+    s.box(0xcf824e,rx,.82,rz,2.1,.34,.08,[0,a,0]);
+    for(const k of [-.82,.82]){
+      const [lx,lz]=place(40.12,k);
+      s.box(metal,lx,.24,lz,.08,.48,.52,[0,a,0]);
+      const [ax,az]=place(40.36,k);
+      s.box(metal,ax,.64,az,.08,.46,.08,[0,a,0]);
+    }
+    // 长椅两侧贴边矮花箱
+    for(const k of [-1.48,1.48]){
+      const [px,pz]=place(40.18,k);
+      s.box(metal,px,.3,pz,.56,.58,.56,[0,a,0]);
+      s.box(brass,px,.61,pz,.62,.06,.62,[0,a,0]);
+      s.rock(0x4c8754,px,.78,pz,.36,.28,.36);
+      s.rock(tint,px,.95,pz,.16,.14,.16);
+    }
+  }else if(variant==='scope'){
+    // 朝向云海与远景天际线的复古黄铜单筒望远镜
+    const [tx,tz]=place(40.28,0);
+    s.tube(metal,tx,.08,tz,.24,.14);
+    s.tube(metal,tx,.68,tz,.065,1.16);
+    s.tube(brass,tx,1.26,tz,.095,.12);
+    const [b1x,b1z]=place(40.08,0), [b2x,b2z]=place(40.78,0);
+    s.beam(brass,[b1x,1.3,b1z],[b2x,1.42,b2z],.085);
+    s.beam(metal,[b2x,1.42,b2z],[b2x+sin*.26,1.46,b2z+cos*.26],.11);
+    s.orb(0x9be9ff,b2x+sin*.28,1.46,b2z+cos*.28,.09,.09,.09,true);
+  }else if(variant==='arch'){
+    // 环廊跨道铁艺观景拱门（净空高 4.4m，立柱在护栏线上，完全不挡行走）
+    const rIn=35.34, rOut=40.62;
+    for(const rad of [rIn,rOut]){
+      const [px,pz]=place(rad,0);
+      s.tube(metal,px,2.18,pz,.115,4.36);
+      s.tube(brass,px,.42,pz,.17,.14);
+      s.tube(brass,px,4.05,pz,.16,.12);
+      s.orb(light,px,4.48,pz,.14,.14,.14,true);
+    }
+    const [ax,az]=place(38,0);
+    s.box(metal,ax,4.32,az,.24,.24,5.48,[0,a,0]);
+    s.box(brass,ax,4.48,az,.16,.09,5.56,[0,a,0]);
+    // 拱门悬垂暖色串灯，形成浪漫的通道光框
+    for(let j=-4;j<=4;j++){
+      const rad=38+j*.56;
+      const [lx,lz]=place(rad,0);
+      const drop=.42*Math.cos(j*Math.PI/9);
+      s.orb(light,lx,4.16-drop,lz,.085,.11,.085,true);
+    }
+  }
+}
 function lamp(s,x,z,high=3.35){
   s.tube(metal,x,high*.5,z,.076,high);
   s.tube(metal,x,.27,z,.185,.54);
@@ -75,14 +156,20 @@ export function platform(scene,texture,updates){
   for(const [d,w,c] of [[4.65,.25,metal],[5,.08,brass],[7.72,1.9,0xbda185],[8.95,.1,metal],[11.75,.14,brass],[12.4,.4,metal],[17,.28,brass],[18,1.2,0xb5a18a],[19,.13,metal],[20,.51,metal]]){
     annulus(scene,d,w,.012,c);
   }
-  annulus(scene,layout.ring,layout.ringWidth,0,0xb2906e);
-  for(const k of [-1,1])annulus(scene,layout.ring+k*2.54,.27,.016,metal);
+  ringBoardwalk(scene,layout.ring,layout.ringWidth);
+  for(const k of [-1,1]){
+    annulus(scene,layout.ring+k*2.54,.27,.016,metal);
+    annulus(scene,layout.ring+k*2.26,.08,.018,brass);
+  }
+  const ringTints=[0xf38842,0x298478,0xe5ac3c,0x9b4738,0x317b78,0x487fba];
   for(let i=0;i<120;i++){
     const a=i*circle/120,x=Math.sin(a),z=Math.cos(a);
     s.box(i%5?brass:metal,x*5.77,.02,z*5.77,.07,.02,i%5?.33:1.04,[0,a,0]);
     s.box(0xac8050,x*17.9,.019,z*17.9,.034,.012,7.85,[0,a,0]);
     s.box(0x6f5645,38*x,.012,38*z,.03,.025,5.5,[0,a,0]);
     s.box(metal,38*x,-.41,38*z,2.15,.77,5.65,[0,a,0]);
+    // 广场星轨微光铆钉，夜晚沿着内圆盘勾勒柔和金线
+    if(i%4===0)s.orb(light,x*11.75,.04,z*11.75,.065,.03,.065,true);
     // 每隔六十度留出步道，轨道边缘的护栏不横穿桥面。
     if(i%20>=3&&i%20<=17){
       const b=a+circle/120;
@@ -91,11 +178,25 @@ export function platform(scene,texture,updates){
         s.tube(metal,d*x,.49,d*z,.058,1);
         s.beam(brass,[d*x,1,d*z],[d*Math.sin(b),1,d*Math.cos(b)],.07);
       }
+      // 环廊内沿悬挂暖色小串灯（仅在连续栏杆段，不横穿桥口）
+      if(i%20>=4&&i%20<=15&&i%2===0){
+        const midA=a+circle/240;
+        s.orb(light,35.32*Math.sin(midA),1.28,35.32*Math.cos(midA),.075,.09,.075,true);
+      }
     }
-    if(i%20===10){
-      // 东侧门厅沿环廊开口，路灯改放到展馆两侧，中央保留通道。
-      if(i!==30)placeLamp(x*40.2,z*40.2,4.3);
+    const seg=Math.floor(i/20), mod=i%20;
+    const isGalleryGap=i>=26&&i<=34;
+    if(mod===10){
+      // 东侧门厅沿环廊开口，路灯与观景拱门避开摄影馆入口。
+      if(i!==30){
+        placeLamp(x*40.2,z*40.2,4.3);
+        promenadeFurniture(s,a,'arch',ringTints[seg]);
+      }
       s.tube(metal,x*38,-9,z*38,.8,17);
+    }else if(!isGalleryGap&&mod===7){
+      promenadeFurniture(s,a,'bench',ringTints[seg]);
+    }else if(!isGalleryGap&&mod===13){
+      promenadeFurniture(s,a,'scope',ringTints[seg]);
     }
   }
   for(const [i,v] of paths.entries()){

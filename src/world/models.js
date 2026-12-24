@@ -104,7 +104,12 @@ function express(scene,trim,count){
       }
       if(j===0)block(0xfffea0,4.18,1.01,k*.95,.18,.32,.51,true);
     }
-    if(!j)block(glass,4.1,2.11,0,.26,1.12,2.51,false,true);
+    if(!j){
+      block(glass,4.1,2.11,0,.26,1.12,2.51,false,true);
+      // 车头顶部航标微光灯与受电弓装饰，让列车轮廓更立体
+      block(0xfff0a6,3.4,3.26,0,.38,.18,.68,true);
+      block(0xd59237,-1.2,3.45,0,.9,.08,1.25);
+    }
   }
   return train.finish();
 }
@@ -119,9 +124,12 @@ export function railway(scene,updates){
       beam(radius+2.05*k,level-.51,.13,.11,ivory);
       beam(radius+k,level-.06,.134,.2,0x996744);
     }
+    // 轨枕横木与外沿航标小灯，打破高架铁轨纯色条带的粗糙感
+    s.box(0x523c31,x*radius,level-.1,z*radius,.36,.12,2.75,[0,a,0]);
     if(i%6===0){
       s.tube(0xbf9776,x*radius,level-13,z*radius,.82,25);
       s.tube(steel,x*radius,level-5.43,z*radius,1.07,.8);
+      s.orb(i%12===0?0xffc966:0x66e8f2,x*(radius-2.18),level-.18,z*(radius-2.18),.14,.14,.14,true);
       for(const k of [-1,1]){
         s.beam(steel,[x*radius,level-5.5,z*radius],[x*radius+4*k*z,level-.66,z*radius-4*k*x],.39);
       }

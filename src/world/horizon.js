@@ -30,21 +30,36 @@ export function horizon(scene,updates) {
           vec2 cell=floor(p);
           float seed=hash(cell);
           float r=length(fract(p)-.5);
-          float star=(1.-smoothstep(.03,.21,r))*(.8+.2*sin(time*2.+seed*2000.));
-          sky+=vec3(.85,.94,1.)*star*step(.963,seed)*smoothstep(.02,.21,h);
+          float star=(1.-smoothstep(.03,.22,r))*(.76+.24*sin(time*2.2+seed*2000.));
+          vec3 starCol=mix(vec3(.82,.92,1.),vec3(1.,.91,.74),step(.984,seed));
+          sky+=starCol*star*step(.954,seed)*smoothstep(.02,.21,h);
+          // 斜跨天穹的柔和银河光带，让星夜天空拥有明暗层次而不是均匀黑底。
+          float band=exp(-pow((d.x*.56-d.y*.68+d.z*.47+.12)*4.4,2.));
+          float dust=noise(d.xz*6.5+vec2(d.y*3.2,1.7))*.6+noise(d.xz*14.2)*.4;
+          sky+=vec3(.16,.28,.54)*band*(.35+.65*dust)*smoothstep(.06,.34,h);
         }
         vec2 uv=d.xz/(abs(d.y)+.15)*1.28+vec2(time*.009,0.);
         float f=.55*noise(uv)+.26*noise(uv*2.13)+.13*noise(uv*4.7)+.06*noise(uv*9.8);
-        float clouds=smoothstep(.545,.69,f);
-        vec3 cloud=mix(cloudBase,cloudTop,smoothstep(0.,.54,h));
-        if(d.y<.01)cloud=mix(cloudBase,cloudTop,f);
-        sky=mix(sky,cloud,max(clouds*(period>1.5?.62:1.),1.-smoothstep(-.2,.06,d.y)));
+        float wisp=noise(uv*1.9-vec2(time*.013,.6))*.65+noise(uv*4.2+vec2(1.4,time*.008))*.35;
+        float clouds=max(smoothstep(.535,.685,f),smoothstep(.66,.82,wisp)*.42);
         vec3 sun=normalize(vec3(.16,period<.5?.33:period<1.5?.175:.39,-1.));
         float radius=distance(d,sun);
-        vec3 halo=period>1.5?vec3(.24,.63,1.):vec3(1.,.63,.24);
-        sky+=halo*(.4*exp(-radius*6.)+.4*exp(-radius*18.));
-        float disk=1.-smoothstep(.059,.061,radius);
-        sky=mix(sky,period>1.5?vec3(.87,1.,1.):vec3(1.,.99,.84),disk);
+        vec3 cloud=mix(cloudBase,cloudTop,smoothstep(0.,.54,h));
+        if(d.y<.01)cloud=mix(cloudBase,cloudTop,f);
+        // 太阳/月亮附近云层增加微弱前向散射银边/金边
+        vec3 rimCol=period>1.5?vec3(.42,.74,1.):vec3(1.,.86,.62);
+        cloud+=rimCol*exp(-radius*3.8)*.26;
+        sky=mix(sky,cloud,max(clouds*(period>1.5?.60:1.),1.-smoothstep(-.2,.06,d.y)));
+        vec3 halo=period>1.5?vec3(.26,.65,1.):vec3(1.,.64,.26);
+        sky+=halo*(.36*exp(-radius*4.8)+.42*exp(-radius*15.)+.18*exp(-radius*2.2));
+        float disk=1.-smoothstep(.058,.062,radius);
+        vec3 diskCol=period>1.5?vec3(.88,.98,1.):vec3(1.,.99,.85);
+        if(period>1.5&&disk>.01){
+          // 月面轻微阴影质感，避免夜晚月亮像纯白贴片
+          float maria=noise(d.xy*36.+vec2(3.1,1.7));
+          diskCol*=mix(.86,1.,smoothstep(.3,.78,maria));
+        }
+        sky=mix(sky,diskCol,disk);
         gl_FragColor=vec4(sky,1.);
       }`
   }));
@@ -106,18 +121,41 @@ export function highlands(scene,updates) {
       s.orb(0xd4ebec,x,y+4.4*k,z,2.8*k,2.9*k,2.8*k);
       s.tube(0xffac49,x,y+4.7*k,z,2.99*k,.26*k);
       s.tube(0x234054,x+3.6*k,y+4*k,z,.1,7*k);
-    }else mill(scene,x,y,z,k,updates);
+      // 天文台观测缝与塔顶航标微光，远景更有细节辨识度
+      s.box(0xffea9a,x,y+2.6*k,z+2.92*k,.9*k,1.2*k,.12*k,null,true);
+      s.orb(0xff6b52,x+3.6*k,y+7.6*k,z,.24*k,.24*k,.24*k,true);
+    }else{
+      mill(scene,x,y,z,k,updates);
+      // 风车岛补缀一间守塔小屋和几株小冷杉，打破空荡圆盘感
+      s.box(0xe6be8a,x-2.4*k,y+1.45*k,z+1.8*k,2.2*k,1.6*k,1.8*k);
+      s.cone(0x225a6b,x-2.4*k,y+2.75*k,z+1.8*k,1.7*k,1.4*k);
+      s.box(0xffdf88,x-2.4*k,y+1.4*k,z+2.72*k,.65*k,.65*k,.08*k,null,true);
+      for(let p=0;p<3;p++){
+        const pa=p*2.1+.6,tx=x+Math.cos(pa)*3.8*k,tz=z+Math.sin(pa)*3.8*k;
+        s.tube(0x6d4235,tx,y+1.2*k,tz,.18*k,1.2*k);
+        s.cone(p%2?0x266d58:0x3f8863,tx,y+2.6*k,tz,1.05*k,2.6*k);
+      }
+    }
   }
   s.finish();
-  // 远处两只气球的吊篮与气囊绑定，漂浮时保持绳长。
-  for(const [x,y,z] of [[-15,12,-27],[26,19,-44],[-37,16,33],[15,18,52]]){
+  // 四只不同配色的热气球，吊篮上方增加暖色燃烧器火光，夜晚漂浮时更具故事感。
+  const balloonSpecs=[
+    [-15,12,-27,0xe25c35,0xffdea0],
+    [26,19,-44,0x278e91,0xffe8a8],
+    [-37,16,33,0xe59b32,0xfff2cc],
+    [15,18,52,0x3d66a8,0xffc974],
+  ];
+  for(const [idx,[x,y,z,mainCol,bandCol]] of balloonSpecs.entries()){
     const b=new Shapes(scene);
-    b.orb(0xe25c35,0,0,0,2.35,2.82,2.35);
-    b.tube(0xffdea0,0,0,0,2.39,.8);
+    b.orb(mainCol,0,0,0,2.35,2.82,2.35);
+    b.tube(bandCol,0,.15,0,2.39,.72);
+    b.tube(0x1f3d52,0,-.72,0,2.18,.24);
+    b.orb(0xffcf64,0,-2.72,0,.28,.34,.28,true);
     b.box(0x975a30,0,-3.9,0,1.1,.8,1.1);
-    for(const k of [-1,1])b.beam(0x573a2a,[k,-2,0],[.48*k,-3.8,0],.045);
+    b.box(0xd99b52,0,-3.48,0,1.18,.12,1.18);
+    for(const k of [-1,1])for(const m of [-1,1])b.beam(0x573a2a,[k*.9,-2.1,m*.45],[.45*k,-3.6,m*.45],.038);
     const balloon=b.finish();
-    updates.push(t=>balloon.position.set(x+Math.sin(t*.11)*1.8,y+.6*Math.cos(t*.3),z));
+    updates.push(t=>balloon.position.set(x+Math.sin(t*.11+idx*1.6)*2.1,y+.75*Math.cos(t*.28+idx),z));
   }
 }
 

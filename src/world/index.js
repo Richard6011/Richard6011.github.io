@@ -149,8 +149,14 @@ function createMap(renderer,viewport,markers,open,waterSound){
     active=on;controls.enable(on&&!flying&&!riding);cancelAnimationFrame(raf);
     if(on){
       canvas.append(renderer.domElement);
+      // 仅在漫游场景启用 ACES 色调映射，提升灯晕、天空与金属高光质感，切回封面/任务时还原。
+      renderer.toneMapping=T.ACESFilmicToneMapping;
+      renderer.toneMappingExposure=1.06;
       renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
       resize();last=performance.now();raf=requestAnimationFrame(frame);
+    }else{
+      renderer.toneMapping=T.NoToneMapping;
+      renderer.toneMappingExposure=1;
     }
   }
   window.addEventListener('resize',resize);

@@ -96,37 +96,71 @@ function market(scene,p,i,rand){
 
 function skyline(scene,rand){
   const towers=new Shapes(scene);
-  for(let i=0;i<54;i++){
-    const a=i*Math.PI/27,dist=88+rand()*18,x=dist*Math.sin(a),z=dist*Math.cos(a);
-    const h=5+rand()*17+7*Math.cos(a*6),w=4.2+rand()*5;
-    const block=(c,y,width,height,depth,offset=0,lit=false)=>{
-      towers.box(c,x+Math.sin(a)*offset,y,z+Math.cos(a)*offset,width,height,depth,[0,a,0],lit);
+  const facades=[0x487b94,0x5788a2,0x3f6d88,0x648da3];
+  for(let i=0;i<60;i++){
+    const a=i*Math.PI/30,dist=88+rand()*20,x=dist*Math.sin(a),z=dist*Math.cos(a);
+    const tall=i%5===0?14:i%3===0?6:0;
+    const h=6+tall+rand()*15+6*Math.cos(a*6),w=4.0+rand()*4.8,depth=4.8+rand()*2.2;
+    const bodyCol=facades[i%facades.length];
+    const block=(c,y,width,height,dep,offset=0,lit=false)=>{
+      towers.box(c,x+Math.sin(a)*offset,y,z+Math.cos(a)*offset,width,height,dep,[0,a,0],lit);
     };
-    block(i%3?0x4e8299:0x5788a2,h/2-5,w,h+10,5.3);
-    block(0xe7c699,h+.264,w+.44,.55,5.89);
-    block(ink,h+1,w*.61,1.045,3);
-    for(let j=1;j<h-1;j+=2.03){
-      block(0x28557a,j,w*.874,1.221,.135,-2.659);
-      if(rand()<.58)block(i%3?0xffdf95:0x91e7ee,j,w*.75,.393,.106,-2.746,true);
+    block(bodyCol,h/2-5,w,h+10,depth);
+    block(0xe7c699,h+.264,w+.42,.52,depth+.55);
+    // 错落建筑收顶：阶梯退台、尖顶塔楼与普通设备间交替，打破整齐方盒单调感
+    if(i%4===0){
+      block(0x3a647e,h+2.2,w*.68,3.6,depth*.68);
+      block(0xffd785,h+4.05,w*.7,.18,depth*.7,0,true);
+      towers.cone(ink,x,h+6.4,z,w*.26,4.5);
+      towers.orb(0xff5e4d,x,h+8.9,z,.28,.28,.28,true);
+    }else if(i%4===2){
+      block(ink,h+1.3,w*.72,2.1,depth*.65);
+      block(0x88e9f2,h+2.42,w*.74,.16,depth*.68,0,true);
+      towers.tube(ink,x,h+4.4,z,.11,4.2);
+      towers.orb(0xff6b52,x,h+6.6,z,.24,.24,.24,true);
+    }else{
+      block(ink,h+1,w*.61,1.045,depth*.56);
+      if(i%3===0){
+        towers.tube(ink,x,h+2.974,z,.113,4.3);
+        towers.orb(0xff725c,x,h+5.2,z,.2,.2,.2,true);
+      }
     }
-    if(i%3===0)towers.tube(ink,x,h+2.974,z,.113,4.3);
+    const front=-(depth*.5+.02);
+    for(let j=1;j<h-1;j+=1.95){
+      block(0x234c6e,j,w*.87,1.18,.13,front);
+      if(rand()<.64)block(i%3===0?0x93ebff:i%2?0xffe29a:0xffc873,j,w*(.45+rand()*.34),.39,.11,front-.08,true);
+    }
   }
   towers.finish();
 }
 
 function paving(scene){
-  // 地砖只用一份可平铺程序纹理，石缝与细小颜色变化不增加几何数量。
+  // 地砖同时生成颜色贴图与粗糙度贴图，石缝哑光而砖面保留温润微反光，消除平面塑料感。
   const c=document.createElement('canvas');c.width=c.height=1024;
-  const ctx=c.getContext('2d'),rand=random(246);
-  ctx.fillStyle='#958475';ctx.fillRect(0,0,1024,1024);
+  const rc=document.createElement('canvas');rc.width=rc.height=1024;
+  const ctx=c.getContext('2d'),rctx=rc.getContext('2d'),rand=random(246);
+  ctx.fillStyle='#8c7a6b';ctx.fillRect(0,0,1024,1024);
+  rctx.fillStyle='#f5f5f5';rctx.fillRect(0,0,1024,1024);
   for(let r=0;r<16;r++)for(let j=-1;j<9;j++){
     const x=j*128+(r%2)*64,y=r*64;
-    ctx.fillStyle=['#e4c8a0','#e9cfa8','#dec39c','#e6caa5'][Math.floor(rand()*4)];
-    ctx.fillRect(x+1,y+1,126,62);
-    ctx.fillStyle='#fff0d3';ctx.fillRect(x+2,y+1,122,1);
+    ctx.fillStyle=['#e3c69d','#e9cfa8','#dcc097','#e5c9a2','#dfbfa0'][Math.floor(rand()*5)];
+    ctx.fillRect(x+2,y+2,124,60);
+    ctx.fillStyle='#fff2da';ctx.fillRect(x+2,y+2,124,1.5);
+    ctx.fillStyle='rgba(70,50,36,.16)';ctx.fillRect(x+2,y+60,124,2);
+    const rough=178+Math.floor(rand()*38);
+    rctx.fillStyle=`rgb(${rough},${rough},${rough})`;
+    rctx.fillRect(x+2,y+2,124,60);
+  }
+  // 细腻天然石材颗粒噪点
+  for(let i=0;i<5500;i++){
+    const px=rand()*1024,py=rand()*1024,sz=1+rand()*2.6;
+    ctx.fillStyle=i%2?'rgba(255,248,232,.11)':'rgba(92,68,48,.09)';
+    ctx.fillRect(px,py,sz,sz);
   }
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3.2,3.2);map.anisotropy=8;
-  const disk=new T.Mesh(new T.CircleGeometry(20.4,144),new T.MeshStandardMaterial({map,roughness:.91}));
+  const roughMap=new T.CanvasTexture(rc);roughMap.wrapS=roughMap.wrapT=T.RepeatWrapping;roughMap.repeat.set(3.2,3.2);roughMap.anisotropy=4;
+  const disk=new T.Mesh(new T.CircleGeometry(20.4,144),
+    new T.MeshStandardMaterial({map,roughnessMap:roughMap,roughness:.88,metalness:.06}));
   disk.rotation.x=-Math.PI/2;disk.position.y=.004;disk.receiveShadow=true;scene.add(disk);
 }
 
