@@ -1,4 +1,5 @@
 // 环境音在页面加载时本地合成。隐藏页面自动静音，不访问麦克风。
+import {fountainSound} from './fountain-sound.js';
 export function soundscape(button) {
   let audio, gain, filter, spray, ticker, enabled=true, index=0;
   function note() {
@@ -20,10 +21,9 @@ export function soundscape(button) {
     const noise=audio.createBufferSource();noise.buffer=buf;noise.loop=true;
     filter=audio.createBiquadFilter();filter.type='lowpass';
     noise.connect(filter).connect(gain);
-    // 分一条偏高频的水声通道。沿用环境音总音量，静音和页面隐藏时一并淡出。
-    const water=audio.createBiquadFilter();water.type='bandpass';water.frequency.value=2450;water.Q.value=.65;
-    spray=audio.createGain();spray.gain.value=0;
-    noise.connect(water).connect(spray).connect(gain);noise.start();
+    noise.start();
+    // 喷泉水声单独成模块。接在环境音总音量上，静音和页面隐藏时一并淡出。
+    spray=fountainSound(audio,gain,()=>enabled&&!document.hidden&&audio.state==='running');
   }
   function update(){
     const audible=enabled&&!document.hidden&&audio?.state==='running';
@@ -52,6 +52,6 @@ export function soundscape(button) {
     const volume=Math.max(0,Math.min(1,(15-distance)/11))**2*.34;
     if(previous===volume||(volume>0&&Math.abs(previous-volume)<.002))return;
     previous=volume;
-    spray.gain.setTargetAtTime(volume,audio.currentTime,.16);
+    spray(volume);
   };
 }
