@@ -3,20 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1724">
+  <meta name="theme-color" content="#07111d">
   <title>Levi · 云海列车</title>
   <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
-  <link id="world-preload" rel="preload" href="./world.js?v=a3dac39" as="script">
-  <link rel="stylesheet" href="./app.css?v=a3dac39">
-  <script defer src="./app.js?v=a3dac39"></script>
+  <link id="world-preload" rel="preload" href="./world.js?v=ce41d36" as="script">
+  <link rel="stylesheet" href="./app.css?v=ce41d36">
+  <script defer src="./app.js?v=ce41d36"></script>
 </head>
 <body>
+  <div id="scroll-progress" aria-hidden="true"></div>
   <main id="stage">
-    <div class="scenery" aria-hidden="true">
-      <canvas id="weather"></canvas>
-      <div id="express"></div>
-    </div>
-    <div id="viewport" hidden aria-label="可漫游的三维场景"></div>
     <header>
       <button id="brand" aria-label="Levi，回到首页">
         <span>Levi</span>
@@ -26,10 +22,12 @@
         </svg>
       </button>
       <nav aria-label="主导航">
-        <button class="active" data-action="home">首页</button>
-        <button data-action="projects">项目体验</button>
+        <a class="active" href="#hero">首页</a>
+        <a href="#overture">序章 <i>01</i></a>
+        <a href="#stack">技术栈 <i>02</i></a>
+        <a href="#projects">项目 <i>03</i></a>
+        <a href="#awards-sec">荣誉 <i>04</i></a>
         <button data-action="gallery">摄影馆</button>
-        <button data-action="awards">荣誉</button>
         <button data-action="about">关于我</button>
       </nav>
       <div class="tools">
@@ -38,27 +36,43 @@
         <button id="menu" class="round" data-icon="menu" aria-label="打开菜单" aria-expanded="false"></button>
       </div>
     </header>
-    <section id="cover" aria-label="云海列车首页">
-      <button type="button" id="train-hit" aria-label="点击列车，搭乘环线" title="搭乘环线"></button>
-      <div class="hero">
-        <div class="eyebrow"><span data-icon="train"></span><b></b>SKYBOUND EXPRESS</div>
-        <h1 id="title">云海列车</h1>
-        <p>我是 <strong>Levi</strong>，做机器人视觉，也爱拍照。<br>坐上云海列车，看看我的赛场和沿途风景。</p>
-        <div class="hero-actions">
-          <button class="primary" id="enter"><span data-icon="gamepad"></span>开始漫游<span data-icon="arrow"></span></button>
-          <button class="secondary" data-action="projects"><span data-icon="cube"></span>项目体验</button>
+    <div id="cover">
+      <section id="hero" aria-label="云海列车首页">
+        <div class="scenery" aria-hidden="true">
+          <canvas id="weather"></canvas>
+          <div id="express"></div>
         </div>
-      </div>
-      <footer>
-        <div class="skies" aria-label="切换窗外景色">
-          <button aria-label="上一幕" data-icon="left"></button>
-          <span><b id="sky-name">晴空海岸</b><i id="sky-index">01 / 03</i></span>
-          <button aria-label="下一幕" data-icon="right"></button>
+        <button type="button" id="train-hit" aria-label="点击列车，搭乘环线" title="搭乘环线"></button>
+        <div class="hero">
+          <div class="eyebrow"><span data-icon="train"></span><b></b>LEVI · ROBOTICS VISION &amp; EMBEDDED</div>
+          <h1 id="title">云海列车</h1>
+          <p>我是 <strong>Levi</strong>，主要做机器人视觉，也写上位机和嵌入式。<br>平时大多在跟摄像头、串口和各种小车打交道，空了也会出去拍点照片。</p>
+          <div class="hero-actions">
+            <a class="primary" href="#overture">往下看看 ↓</a>
+            <button class="secondary" data-action="projects"><span data-icon="cube"></span>3D 项目体验</button>
+          </div>
+          <button type="button" class="plaza-mini" id="enter">
+            <span class="pm-ico" data-icon="gamepad"></span>
+            <span>
+              <b>星轨广场 <span>3D 场景</span></b>
+              <small>可以坐一圈环线车，顺便试玩四个比赛项目的交互演示</small>
+            </span>
+          </button>
         </div>
-        <button class="board" id="board"><span data-icon="train"></span>搭乘环线</button>
-        <button class="ticket" data-action="map"><span data-icon="map"></span><span>广场导览<small>STATION MAP</small></span><span data-icon="arrow"></span></button>
-      </footer>
-    </section>
+        <footer>
+          <div class="skies" aria-label="切换窗外景色">
+            <button aria-label="上一幕" data-icon="left"></button>
+            <span><b id="sky-name">晴空海岸</b><i id="sky-index">01 / 03</i></span>
+            <button aria-label="下一幕" data-icon="right"></button>
+          </div>
+          <button class="board" id="board"><span data-icon="train"></span>搭乘环线</button>
+          <a class="scroll-cue" href="#overture"><i></i>SCROLL · 逐章浏览</a>
+          <button class="ticket" data-action="map"><span data-icon="map"></span><span>广场导览<small>STATION MAP</small></span><span data-icon="arrow"></span></button>
+        </footer>
+      </section>
+      <div id="landing-sections" class="landing"></div>
+    </div>
+    <div id="viewport" hidden aria-label="可漫游的三维场景"></div>
     <section id="hud" hidden aria-label="漫游控制">
       <div class="hud-bar">
         <div class="glass" id="location-name">星轨广场</div>
