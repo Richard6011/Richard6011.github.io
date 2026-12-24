@@ -345,7 +345,7 @@ function createShootingStars(scene, updates) {
   return group;
 }
 
-// 列车车头柔边体积光锥 + 车尾流光星尘尾迹，使「云海列车」在夜景和鸟瞰中成为绝对视觉焦点。
+// 列车车头柔边体积光锥，使「云海列车」在落日和夜景中轮廓清晰，不额外在车尾拖出烟雾粒子。
 function createTrainEffects(scene, updates, texture) {
   const group = new T.Group();
   scene.add(group);
@@ -402,29 +402,7 @@ function createTrainEffects(scene, updates, texture) {
   const amberHead = makeHead(0xffe194);
   const blueHead = makeHead(0x8ff5ff);
 
-  // 两列列车拖出的星尘尾迹粒子（复用同一 Points 绘制批次）
-  const perTrain = 96, total = perTrain * 2;
-  const pos = new Float32Array(total * 3);
-  const col = new Float32Array(total * 3);
-  const cAmber = new T.Color(0xffd275), cBlue = new T.Color(0x80f2ff);
-  for (let i = 0; i < perTrain; i++) {
-    const fade = Math.pow(1 - i / perTrain, 1.15);
-    col[i * 3] = cAmber.r * fade; col[i * 3 + 1] = cAmber.g * fade; col[i * 3 + 2] = cAmber.b * fade;
-    const j = i + perTrain;
-    col[j * 3] = cBlue.r * fade; col[j * 3 + 1] = cBlue.g * fade; col[j * 3 + 2] = cBlue.b * fade;
-  }
-  const trailGeo = new T.BufferGeometry();
-  trailGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
-  trailGeo.setAttribute('color', new T.BufferAttribute(col, 3));
-  const trailMat = new T.PointsMaterial({
-    map: texture, size: 1.95, vertexColors: true,
-    transparent: true, opacity: .88, blending: T.AdditiveBlending, depthWrite: false,
-  });
-  const trail = new T.Points(trailGeo, trailMat);
-  trail.frustumCulled = false;
-  scene.add(trail);
-
-  const { radius, level, gap } = rail;
+  const { radius, level } = rail;
   updates.push(t => {
     const a1 = rail.angle(t);
     const a2 = .24 + t * .119;
@@ -432,28 +410,8 @@ function createTrainEffects(scene, updates, texture) {
     amberHead.rotation.y = a1;
     blueHead.position.set(Math.sin(a2) * radius, level, Math.cos(a2) * radius);
     blueHead.rotation.y = a2;
-
-    // 尾迹从末节车厢后方沿轨道向后柔和散开并轻微漂浮
-    const tails = [
-      [a1 - gap * 7.6, 0],
-      [a2 - gap * 5.6, perTrain],
-    ];
-    for (const [tailAngle, offset] of tails) {
-      for (let i = 0; i < perTrain; i++) {
-        const u = i / perTrain;
-        const a = tailAngle - u * .62;
-        const spread = u * 2.15;
-        const r = radius + Math.sin(i * 2.1 + t * 2.4) * spread;
-        const y = level + 1.15 + Math.cos(i * 1.7 + t * 2) * spread * .55 + u * 1.05;
-        const idx = (offset + i) * 3;
-        pos[idx] = Math.sin(a) * r;
-        pos[idx + 1] = y;
-        pos[idx + 2] = Math.cos(a) * r;
-      }
-    }
-    trailGeo.attributes.position.needsUpdate = true;
   });
-  return { group, coneMat, trailMat };
+  return { group, coneMat };
 }
 
 // 广场与环廊近景漂浮萤火微光，为低视角漫步补足灵动的前景层次。
@@ -570,10 +528,9 @@ export function createAtmosphere(scene, updates, texture, lamps, renderer) {
     fireflies.visible = period > 0;
     shootingStars.visible = period === 2;
 
-    // 列车柔边光锥与星尘尾迹随天色增强
+    // 列车柔边车头光锥随天色增强
     trainFx.group.visible = period > 0;
     trainFx.coneMat.uniforms.opacity.value = period === 1 ? .18 : .34;
-    trainFx.trailMat.opacity = [.45, .74, .92][period];
 
     // 喷泉水雾与池面泛光
     fountainMist.mat.opacity = [.22, .30, .42][period];
