@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createFreeLook } from './free-look.js';
 
 // 四个电影级航拍机位：广场全景、摩天轮与列车、自动环绕巡航、天际俯瞰。
 export const AERIAL_PRESETS = [
@@ -7,6 +8,27 @@ export const AERIAL_PRESETS = [
   { name: '云海环绕', pos: [0, 26, 58], yaw: 0, pitch: -.39, orbit: true },
   { name: '天际俯瞰', pos: [0, 92, 18], yaw: 0, pitch: -1.36, orbit: false },
 ];
+
+export const AERIAL_MIN_PITCH = -1.46;
+export const AERIAL_MAX_PITCH = .55;
+// 自动环绕或机位平滑滑行中，需超过轻微手抖阈值再切入自由云台，避免点“换机位”后误打断巡航。
+export const AERIAL_BREAK_PX = 14;
+
+export function aerialLook(canvas, options = {}) {
+  return createFreeLook(canvas, {
+    yaw: AERIAL_PRESETS[0].yaw,
+    pitch: AERIAL_PRESETS[0].pitch,
+    minPitch: AERIAL_MIN_PITCH,
+    maxPitch: AERIAL_MAX_PITCH,
+    // 航拍需兼顾点击画面中的站点浮标，角速度略低于摩天轮，瞄准地标更稳。
+    mouseYaw: .0024,
+    mousePitch: .002,
+    touchYaw: .0036,
+    touchPitch: .0032,
+    smooth: .06,
+    ...options,
+  });
+}
 
 export function clampAerialPos(pos) {
   pos.y = Math.max(5.5, Math.min(96, pos.y));
@@ -23,8 +45,8 @@ export function headingDegrees(yaw) {
   return String(Math.round(deg) % 360).padStart(3, '0');
 }
 
-// 无人机航拍控制器：支持预设机位平滑切换、自由飞行/云台拖拽、自动环绕和一键航拍明信片导出。
-export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
+// 无人机航拍控制器：支持预设机位平滑切换、自由飞行/无按键鼠标转向、自动环绕和一键航拍明信片导出。
+export function createAerial(camera, canvas, renderer, { onExit, onCycleSky, getGain }) {
   const hud = document.querySelector('#hud');
   const overlay = document.createElement('div');
   overlay.className = 'aerial-ui';
@@ -34,7 +56,7 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
     <div class="aerial-telemetry glass" aria-live="off">000°　/　23.0 m　·　广场全景</div>
     <div class="aerial-bottom">
       <button type="button" class="glass aerial-return"><kbd>E</kbd> 返航 →</button>
-      <div class="aerial-subhint">WASD 飞行 · 空格升 · Shift 降 · 拖动转向 · N 换时段 · P 拍照</div>
+      <div class="aerial-subhint">WASD 飞行 · 空格升 · Shift 降 · 移动鼠标转向 · N 换时段 · P 拍照</div>
     </div>
     <div class="aerial-right">
       <button type="button" class="glass aerial-preset"><kbd>R</kbd> 换机位</button>
@@ -50,6 +72,7 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
   overlay.querySelector('.aerial-snap').onclick = () => { pendingSnap = true; };
 
   let active = false;
+  let enabled = false;
   let presetIndex = 0;
   let orbiting = false;
   let orbitAngle = .35;
@@ -59,30 +82,54 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
   const targetPos = new T.Vector3(14, 23, 52);
   const vel = new T.Vector3();
   let yaw = .26, pitch = -.44;
-  let targetYaw = .26, targetPitch = -.44;
+  let presetYaw = .26, presetPitch = -.44;
   let gliding = false;
   let manual = false;
+  let breakTravel = 0;
 
   const keys = new Set();
-  let dragging = false, pointerId = null, lastX = 0, lastY = 0;
   const forward = new T.Vector3(), right = new T.Vector3();
+
+  const look = aerialLook(canvas, {
+    getGain,
+    onTurn(dx, dy, pointerType) {
+      if (orbiting || gliding) {
+        if (pointerType === 'mouse') {
+          breakTravel += Math.hypot(dx, dy);
+          if (breakTravel < AERIAL_BREAK_PX) return false;
+        }
+        // 切入自由云台时同步当前实际角度，避免从环绕或机位滑行中接管时镜头跳变。
+        orbiting = false;
+        gliding = false;
+        manual = true;
+        breakTravel = 0;
+        look.syncAngles(yaw, pitch);
+      } else {
+        manual = true;
+      }
+      return true;
+    },
+  });
 
   function applyPreset(index, instant = false) {
     presetIndex = (index + AERIAL_PRESETS.length) % AERIAL_PRESETS.length;
     const p = AERIAL_PRESETS[presetIndex];
     orbiting = p.orbit;
     manual = false;
+    breakTravel = 0;
+    look.clearAnchor();
     if (p.orbit) {
       orbitAngle = Math.atan2(pos.x, pos.z);
       gliding = false;
     } else {
       targetPos.set(...p.pos);
-      targetYaw = p.yaw;
-      targetPitch = p.pitch;
+      presetYaw = p.yaw;
+      presetPitch = p.pitch;
       if (instant) {
         pos.copy(targetPos);
-        yaw = targetYaw;
-        pitch = targetPitch;
+        yaw = presetYaw;
+        pitch = presetPitch;
+        look.sync(yaw, pitch);
         gliding = false;
       } else {
         gliding = true;
@@ -138,13 +185,17 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
   }
 
   function onKeyDown(e) {
-    if (!active) return;
+    if (!active || !enabled) return;
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const code = e.code;
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(code)) {
       keys.add(code);
-      orbiting = false;
-      gliding = false;
+      if (orbiting || gliding) {
+        orbiting = false;
+        gliding = false;
+        breakTravel = 0;
+        look.syncAngles(yaw, pitch);
+      }
       manual = true;
       if (code === 'Space') e.preventDefault();
       return;
@@ -157,37 +208,14 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
   }
   function onKeyUp(e) { keys.delete(e.code); }
 
-  function onPointerDown(e) {
-    if (!active || e.button > 0) return;
-    if (e.target.closest('button')) return;
-    dragging = true;
-    pointerId = e.pointerId;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    orbiting = false;
-    gliding = false;
-    manual = true;
-    canvas.setPointerCapture?.(pointerId);
-  }
-  function onPointerMove(e) {
-    if (!active || !dragging || e.pointerId !== pointerId) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    yaw -= dx * .0036;
-    pitch = Math.max(-1.46, Math.min(.55, pitch - dy * .0032));
-  }
-  function onPointerUp(e) {
-    if (e.pointerId === pointerId) {
-      dragging = false;
-      pointerId = null;
-    }
-  }
   function onWheel(e) {
-    if (!active) return;
-    orbiting = false;
-    gliding = false;
+    if (!active || !enabled) return;
+    if (orbiting || gliding) {
+      orbiting = false;
+      gliding = false;
+      breakTravel = 0;
+      look.syncAngles(yaw, pitch);
+    }
     manual = true;
     pos.y += Math.sign(e.deltaY) * 2.4;
     clampAerialPos(pos);
@@ -195,23 +223,25 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
 
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', () => { keys.clear(); dragging = false; });
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('blur', () => { keys.clear(); });
   canvas.addEventListener('wheel', onWheel, { passive: true });
 
   return {
+    enable(on) {
+      enabled = on;
+      if (!on) keys.clear();
+      look.enable(active && on);
+    },
     show(on) {
       active = on;
+      enabled = on;
       overlay.hidden = !on;
       keys.clear();
-      dragging = false;
+      look.enable(on);
       if (on) applyPreset(0, true);
     },
     preset: nextPreset,
-    get isTopDown() { return active && presetIndex === 3 && !dragging; },
+    get isTopDown() { return active && presetIndex === 3 && !manual; },
     update(dt) {
       if (!active) return;
       if (orbiting) {
@@ -220,15 +250,26 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky }) {
         pos.set(Math.sin(orbitAngle) * r, 25 + Math.sin(orbitAngle * 2) * 3.5, Math.cos(orbitAngle) * r);
         yaw = orbitAngle;
         pitch = -.39;
+        look.syncAngles(yaw, pitch);
       } else if (gliding) {
         const k = 1 - Math.exp(-dt * 5.2);
         pos.lerp(targetPos, k);
-        yaw += (targetYaw - yaw) * k;
-        pitch += (targetPitch - pitch) * k;
-        if (pos.distanceToSquared(targetPos) < .04 && Math.abs(yaw - targetYaw) < .004) {
+        // 切机位时沿最短圆弧插值，避免手动旋转多圈后回卷。
+        const dYaw = Math.atan2(Math.sin(presetYaw - yaw), Math.cos(presetYaw - yaw));
+        yaw += dYaw * k;
+        pitch += (presetPitch - pitch) * k;
+        look.syncAngles(yaw, pitch);
+        if (pos.distanceToSquared(targetPos) < .04 && Math.abs(dYaw) < .004 && Math.abs(presetPitch - pitch) < .004) {
+          yaw = presetYaw;
+          pitch = presetPitch;
+          look.syncAngles(yaw, pitch);
           gliding = false;
+          breakTravel = 0;
         }
       } else {
+        const view = look.update(dt, manual);
+        yaw = view.yaw;
+        pitch = view.pitch;
         const moveF = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
         const moveR = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
         const moveU = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);

@@ -1,67 +1,29 @@
 import * as T from 'three';
 import {ferrisLayout} from './ferris-layout.js';
+import {createFreeLook} from './free-look.js';
 
 // 登舱默认面向星轨广场全景，水平支持 360° 自由环顾，俯仰限制在舒适观景范围内。
 export const FERRIS_DEFAULT_YAW=Math.PI-ferrisLayout.angle;
 export const FERRIS_DEFAULT_PITCH=-.14;
 const MIN_PITCH=-1.18,MAX_PITCH=.92;
-const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 
-// 纯状态视角控制器：独立于 Three.js 场景，便于在节点测试中校验触屏、鼠标拖拽与帧率无关平滑。
-export function ferrisLook(canvas){
-  let active=false,drag=null;
-  let targetYaw=FERRIS_DEFAULT_YAW,targetPitch=FERRIS_DEFAULT_PITCH;
-  const view={yaw:targetYaw,pitch:targetPitch};
-
-  canvas.addEventListener('pointerdown',e=>{
-    if(!active||!e.isPrimary)return;
-    if(e.pointerType==='mouse'&&e.button!==0)return;
-    if(e.target?.closest?.('button'))return;
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,type:e.pointerType};
-    canvas.setPointerCapture?.(e.pointerId);
-    canvas.classList?.add('dragging');
+// 纯状态视角控制器：桌面端直接移动鼠标即可 360° 环顾（无需长按左键），触屏保留单指拖动。
+export function ferrisLook(canvas,options={}){
+  return createFreeLook(canvas,{
+    yaw:FERRIS_DEFAULT_YAW,
+    pitch:FERRIS_DEFAULT_PITCH,
+    minPitch:MIN_PITCH,
+    maxPitch:MAX_PITCH,
+    mouseYaw:.0028,
+    mousePitch:.0022,
+    touchYaw:.0052,
+    touchPitch:.0043,
+    smooth:.065,
+    ...options
   });
-  canvas.addEventListener('pointermove',e=>{
-    if(!active||drag?.id!==e.pointerId)return;
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    drag.x=e.clientX;drag.y=e.clientY;
-    const gain=drag.type==='mouse'?.0042:.0052;
-    targetYaw-=dx*gain;
-    targetPitch=clamp(targetPitch-dy*gain*.82,MIN_PITCH,MAX_PITCH);
-  });
-  function release(e){
-    if(e.pointerId===drag?.id){
-      drag=null;
-      canvas.classList?.remove('dragging');
-    }
-  }
-  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release);
-
-  return {
-    enable(on){
-      active=on;
-      const id=drag?.id;drag=null;
-      canvas.classList?.remove('dragging');
-      if(id!=null&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
-    },
-    reset(){
-      view.yaw=targetYaw=FERRIS_DEFAULT_YAW;
-      view.pitch=targetPitch=FERRIS_DEFAULT_PITCH;
-    },
-    turn(dYaw,dPitch){
-      targetYaw+=dYaw;
-      targetPitch=clamp(targetPitch+dPitch,MIN_PITCH,MAX_PITCH);
-    },
-    update(dt){
-      const k=dt<=0?1:1-Math.exp(-dt/.065);
-      view.yaw+=(targetYaw-view.yaw)*k;
-      view.pitch+=(targetPitch-view.pitch)*k;
-      return view;
-    }
-  };
 }
 
-export function ferrisPassenger(ferrisWheel,camera,canvas,{onExit,onCycleSky}){
+export function ferrisPassenger(ferrisWheel,camera,canvas,{onExit,onCycleSky,getGain}){
   const hud=document.querySelector('#hud');
   const label=document.querySelector('#location-name');
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
@@ -73,12 +35,12 @@ export function ferrisPassenger(ferrisWheel,camera,canvas,{onExit,onCycleSky}){
       <button type="button" class="glass ferris-exit"><kbd>E</kbd> 下摩天轮</button>
       <button type="button" class="glass ferris-sky">换时段</button>
     </div>
-    <div class="ferris-subhint">拖动环顾全景 · WASD / 方向键转向 · N 换时段 · E 下摩天轮</div>`;
+    <div class="ferris-subhint">移动鼠标环顾全景 · WASD / 方向键转向 · N 换时段 · E 下摩天轮</div>`;
   hud.append(overlay);
   overlay.querySelector('.ferris-exit').onclick=()=>onExit();
   overlay.querySelector('.ferris-sky').onclick=()=>onCycleSky?.();
 
-  const look=ferrisLook(canvas);
+  const look=ferrisLook(canvas,{getGain});
   const keys=new Set();
   const startPos=new T.Vector3(),goalPos=new T.Vector3();
   let active=false,enabled=false,carIndex=0,blend=1;
@@ -109,7 +71,6 @@ export function ferrisPassenger(ferrisWheel,camera,canvas,{onExit,onCycleSky}){
       overlay.hidden=!on;
       hud.classList.toggle('riding',on);
       hud.classList.toggle('ferris-riding',on);
-      canvas.classList.toggle('ferris-grab',on);
       look.enable(on);
       if(on){
         carIndex=ferrisWheel.pickCar();

@@ -161,8 +161,6 @@ footer{align-items:center}
 .ferris-sky{border-radius:999px;font-weight:600}
 .ferris-exit:hover,.ferris-sky:hover{border-color:var(--accent);color:var(--accent)}
 .ferris-subhint{font-size:12px;color:#ffffffcc;background:#071426a6;padding:4px 12px;border-radius:999px;white-space:nowrap}
-.walk-canvas.ferris-grab{cursor:grab}
-.walk-canvas.dragging{cursor:grabbing}
 @media(pointer:coarse),(max-width:720px){
   .ferris-ui{bottom:max(18px,env(safe-area-inset-bottom))}
   .ferris-exit{padding:0 18px;min-height:42px;font-size:13px}

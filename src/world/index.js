@@ -82,11 +82,13 @@ function createMap(renderer,viewport,markers,open,waterSound){
   });
   const ferrisRider=ferrisPassenger(ferrisWheel,camera,canvas,{
     onExit:()=>{if(ferrisRiding)setFerrisRide(false)},
-    onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()}
+    onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()},
+    getGain:()=>controls.gain
   });
   const aerial=createAerial(camera,canvas,renderer,{
     onExit:()=>{if(flying){setFlight(false);if(active)controls.lock()}},
-    onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()}
+    onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()},
+    getGain:()=>controls.gain
   });
   // 只调整三维渲染分辨率，不缩放页面文字。跳过切屏尖峰与热身期，连续慢帧才温和微调且不跌破 0.85。
   const scaler=createResolutionScaler();
@@ -162,9 +164,10 @@ function createMap(renderer,viewport,markers,open,waterSound){
   }
   function setActive(on){
     if(active===on)return;
-    // 暂停、切后台或打开导览时释放触摸捕获，恢复时保留已经转好的方向。
+    // 暂停、切后台或打开导览时释放触摸捕获并暂停自由鼠标转向，恢复时保留已经转好的方向。
     if(riding)rider.enable(on);
     if(ferrisRiding)ferrisRider.enable(on);
+    if(flying)aerial.enable(on);
     if(!on)waterSound();
     active=on;controls.enable(on&&!flying&&!riding&&!ferrisRiding);cancelAnimationFrame(raf);
     if(on){

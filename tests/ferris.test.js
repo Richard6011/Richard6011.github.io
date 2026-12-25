@@ -6,17 +6,17 @@ import {floorAt,spawn,advance,motion,layout} from '../src/world/physics.js';
 import {ferrisLook,FERRIS_DEFAULT_YAW,FERRIS_DEFAULT_PITCH} from '../src/world/ferris-ride.js';
 
 function prepareLook(){
-  const canvas=new EventTarget(),captures=new Set(),classes=new Set();
+  const canvas=new EventTarget(),captures=new Set();
+  canvas.getBoundingClientRect=()=>({left:0,top:0,width:1000,height:600});
   canvas.setPointerCapture=id=>captures.add(id);
   canvas.hasPointerCapture=id=>captures.has(id);
   canvas.releasePointerCapture=id=>captures.delete(id);
-  canvas.classList={add:c=>classes.add(c),remove:c=>classes.delete(c)};
   const look=ferrisLook(canvas);
   const send=(type,x,y,pointerType='mouse',pointerId=1,button=0)=>canvas.dispatchEvent(Object.assign(new Event(type),{
     pointerId,pointerType,button,clientX:x,clientY:y,isPrimary:pointerId===1
   }));
   look.enable(true);
-  return {look,send,captures,classes};
+  return {look,send,captures};
 }
 
 test('摩天轮站点注册在摄影馆之后，出生点位于登舱平台且正对摩天轮',()=>{
@@ -86,17 +86,32 @@ test('登舱总是选中离地面最近的吊舱，整圈运转不触地且视�
   assert.ok(minY<1.8&&maxY>22.5);
 });
 
-test('摩天轮视角支持鼠标与触屏 360° 自由环顾，暂停释放捕获且不同帧率平滑一致',()=>{
-  const {look,send,captures,classes}=prepareLook();
-  // 鼠标水平连续拖动可超过一整圈，俯仰受限幅保护
-  send('pointerdown',400,300,'mouse',1,0);
-  assert.ok(classes.has('dragging'));
-  send('pointermove',-1400,1000,'mouse',1,0);
-  const after=look.update(2);
-  assert.ok(after.yaw-FERRIS_DEFAULT_YAW>Math.PI*2);
-  assert.ok(after.pitch>=-1.18&&after.pitch<=.92);
-  send('pointerup',-1400,1000,'mouse',1,0);
-  assert.ok(!classes.has('dragging'));
+test('摩天轮视角支持无按键鼠标 360° 自由环顾与边缘续转，触屏单指拖动且不同帧率平滑一致',()=>{
+  const {look,send,captures}=prepareLook();
+  // 桌面鼠标无需按下左键即可直接环顾，也不捕获指针
+  send('pointerenter',500,300,'mouse',1,0);
+  send('pointermove',200,420,'mouse',1,0);
+  assert.equal(captures.size,0);
+  const turned=look.update(2);
+  assert.ok(turned.yaw>FERRIS_DEFAULT_YAW+.8);
+  assert.ok(turned.pitch<FERRIS_DEFAULT_PITCH-.2);
+
+  // 光标移至右边缘继续匀速旋转可超过一整圈，离开画布后立即停止且再进入不跳变
+  send('pointermove',995,300,'mouse',1,0);
+  const beforeEdge=look.update(0).yaw;
+  for(let i=0;i<300;i++)look.update(1/60);
+  assert.ok(beforeEdge-look.update(0).yaw>Math.PI*2);
+  send('pointerleave',1005,300,'mouse',1,0);
+  const afterLeave=look.update(1).yaw;
+  look.update(1);
+  assert.ok(Math.abs(look.update(0).yaw-afterLeave)<1e-6);
+  // 离开按钮后从远处重新进入画布，首帧仅记锚点，不会把跨画布距离当成一次猛甩
+  send('pointermove',120,260,'mouse',1,0);
+  assert.ok(Math.abs(look.update(1).yaw-afterLeave)<1e-6);
+
+  // 俯仰始终受限幅保护
+  send('pointermove',120,-2000,'mouse',1,0);
+  assert.ok(look.update(2).pitch<=.92&&look.update(0).pitch>=-1.18);
 
   // 触屏只跟踪主手指，停用时释放捕获，重置回到朝向星轨广场
   look.reset();
