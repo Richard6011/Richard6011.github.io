@@ -24,12 +24,15 @@ function exhibitCar(parent,id,updates){
   if(id==='ball'){
     const model=buildCar(parent);
     model.node.scale.setScalar(8.7);
+    let lastScreen=-1;
     updates.push(t=>{
       model.tilt(.084*Math.sin(t*1.5));
       const x=9.2*Math.sin(t*1.5);
       model.ball.position.set(.125+x/100,.0076,0);
       model.aim.position.set(.125,.0059,.017);
-      model.update({t,d:0,x,goal:0});
+      // 广场展台小屏按 10 Hz 刷新即可，避免每帧重绘 CanvasTexture 并向 GPU 上传纹理。
+      const tick=Math.floor(t*10);
+      if(tick!==lastScreen){lastScreen=tick;model.update({t,d:0,x,goal:0})}
     });
     return model.node;
   }

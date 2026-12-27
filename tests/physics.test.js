@@ -76,3 +76,21 @@ test('小幅鼠标移动使用原始灵敏度，极端偏移限制在可控转�
   const [dx,dy]=lookAngle(5000,5000,2,1/60);
   assert.ok(dx<=8.4/60&&dy<=3.6/60+.00001);
 });
+
+test('高刷下沿广场圆弧外沿与 60° 斜桥护栏贴边滑行速度平稳无锯齿抖动',()=>{
+  const r=layout.plaza-layout.body-.01;
+  const cases=[
+    {x:r*Math.cos(Math.PI/4),z:r*Math.sin(Math.PI/4),vx:-.5,vz:.9},
+    {x:Math.sin(Math.PI/3)*28+Math.cos(Math.PI/3)*2.97,z:-Math.cos(Math.PI/3)*28+Math.sin(Math.PI/3)*2.97,
+      vx:Math.sin(Math.PI/3)+Math.cos(Math.PI/3)*.3,vz:-Math.cos(Math.PI/3)+Math.sin(Math.PI/3)*.3}
+  ];
+  for(const c of cases){
+    const p={...spawn(),x:c.x,z:c.z};
+    const speeds=[];
+    for(let i=0;i<30;i++)speeds.push(advance(p,1/180,c.vx,c.vz,motion.walk,false)*180);
+    const maxJump=Math.max(...speeds.slice(1).map((s,i)=>Math.abs(s-speeds[i])));
+    assert.ok(maxJump<.35,`贴边滑行帧间速度跳变过大: ${maxJump}`);
+    assert.ok(Math.min(...speeds)>3.5,'贴边滑行不应骤降卡顿');
+    assert.equal(floorAt(p.x,p.z),0);
+  }
+});

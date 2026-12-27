@@ -61,12 +61,59 @@ export function spawn(site=hub){
   return {x,z,yaw:Math.atan2(x-goal.x,z-goal.z),y:0,vy:0,ground:true,buffer:0,grace:0,stride:0};
 }
 export function queueJump(p){p.buffer=motion.buffer}
-function stepAxis(p,dx,dz) {
-  const h=floorAt(p.x+dx,p.z+dz);
-  // 超过鞋底高度的台阶必须跳上去。离开高台时保留短暂的起跳宽限。
-  if(h>p.y+.12)return;
-  p.x+=dx;p.z+=dz;
+
+const SLIDE_MAX=1.32; // 约 75.6°：斜贴圆弧与 60° 栈桥平滑滑行，正面撞墙则稳稳停住。
+const SLIDE_PROBE=[.18,.36,.54,.72,.9,1.08,1.22,SLIDE_MAX];
+
+function commitStep(p,x,z,h){
+  p.x=x;p.z=z;
+  // 离开高台时保留短暂起跳宽限，避免刚跨出边缘就按不出跳。
   if(p.ground&&h<p.y-.12){p.ground=false;p.grace=.09}
+}
+
+// 广场外沿、喷泉、花坛、跳台与环廊均为圆弧，四座栈桥呈 60° 斜角。
+// 旧版按 X/Z 拆轴试探会在圆弧与斜桥边沿抖动成折线锯齿（帧间速度剧烈跳变）；
+// 改为直走优先、遇阻后沿两侧二分搜索最小切线偏转角并按 cos(α) 投影步长，实现全向顺滑贴边。
+function slideStep(p,sx,sz){
+  const len=Math.hypot(sx,sz);
+  if(len<1e-9)return;
+  const directH=floorAt(p.x+sx,p.z+sz);
+  // 超过鞋底高度的台阶必须跳上去。
+  if(directH<=p.y+.12){commitStep(p,p.x+sx,p.z+sz,directH);return}
+  const base=Math.atan2(sz,sx);
+  const search=dir=>{
+    let prev=0;
+    for(const a of SLIDE_PROBE){
+      const step=len*Math.cos(a),ang=base+dir*a;
+      const nx=p.x+Math.cos(ang)*step,nz=p.z+Math.sin(ang)*step;
+      const h=floorAt(nx,nz);
+      if(h<=p.y+.12){
+        let lo=prev,hi=a,bestX=nx,bestZ=nz,bestH=h;
+        for(let k=0;k<4;k++){
+          const mid=(lo+hi)*.5,ms=len*Math.cos(mid),ma=base+dir*mid;
+          const mx=p.x+Math.cos(ma)*ms,mz=p.z+Math.sin(ma)*ms;
+          const mh=floorAt(mx,mz);
+          if(mh<=p.y+.12){hi=mid;bestX=mx;bestZ=mz;bestH=mh}else lo=mid;
+        }
+        return {angle:hi,x:bestX,z:bestZ,h:bestH};
+      }
+      prev=a;
+    }
+    return null;
+  };
+  const pos=search(1),neg=search(-1);
+  // 正面撞墙或正对圆台中心（左右偏转角对称）时，只沿原方向贴近墙面，不向单侧莫名滑偏。
+  if((!pos&&!neg)||(pos&&neg&&Math.abs(pos.angle-neg.angle)<.03)){
+    let lo=0,hi=1,bestX=p.x,bestZ=p.z,bestH=floorAt(p.x,p.z);
+    for(let k=0;k<3;k++){
+      const mid=(lo+hi)*.5,mx=p.x+sx*mid,mz=p.z+sz*mid,mh=floorAt(mx,mz);
+      if(mh<=p.y+.12){lo=mid;bestX=mx;bestZ=mz;bestH=mh}else hi=mid;
+    }
+    if(lo>0)commitStep(p,bestX,bestZ,bestH);
+    return;
+  }
+  const pick=!neg||(pos&&pos.angle<neg.angle)?pos:neg;
+  commitStep(p,pick.x,pick.z,pick.h);
 }
 
 // 按键只决定当前意图，所有距离按 dt 积分。空中不允许二段跳，长按空格落地自动连跳。
@@ -79,7 +126,7 @@ export function advance(p,dt,dx,dz,speed,held){
       p.vy=motion.jump;p.ground=false;p.buffer=0;p.grace=0;
     }
     p.buffer=Math.max(0,p.buffer-h);p.grace=Math.max(0,p.grace-h);
-    stepAxis(p,dx*scale*h,0);stepAxis(p,0,dz*scale*h);
+    slideStep(p,dx*scale*h,dz*scale*h);
     const floor=floorAt(p.x,p.z);
     if(!p.ground){
       p.y+=p.vy*h-.5*motion.gravity*h*h;

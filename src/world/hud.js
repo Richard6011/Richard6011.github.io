@@ -10,6 +10,7 @@ export function worldHUD(markers,camera,open,travel){
   const name=$('#location-name'),use=$('#use'),hud=$('#hud'),hint=$('#hint'),walkHint=hint.textContent;
   const flyLabel=$('#fly span:last-of-type');
   const forward=new T.Vector3();
+  const coarse=matchMedia('(pointer:coarse)');
   const drawRadar=radar();
   let target=null,flying=false,photo;
   const read=p=>open(p===hub?'map':p.id,p===gallery?photo?.id:undefined);
@@ -85,7 +86,8 @@ export function worldHUD(markers,camera,open,travel){
       if(!visible)continue;
       boxes.push({x,y});
       button.classList.toggle('near',p===next);
-      const css=`translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,${flying?'-50%':'-100%'})`;
+      // 保留 0.1px 亚像素精度并走 GPU 合成层，避免高刷行走时浮标按整像素跳格抖动。
+      const css=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,${flying?'-50%':'-100%'})`;
       if(button.style.transform!==css)button.style.transform=css;
     }
     if(next!==target||frame!==photo){
@@ -94,7 +96,7 @@ export function worldHUD(markers,camera,open,travel){
       if(next){
         const action=next===hub?'打开导览':next===ferris?'乘坐摩天轮':next.short?'体验'+next.short:'进入'+next.site;
         const text=next===gallery&&frame?'欣赏「'+frame.title+'」':action;
-        use.textContent=(matchMedia('(pointer:coarse)').matches?'':'E　')+text;
+        use.textContent=(coarse.matches?'':'E　')+text;
       }
     }
     const nearest=labels[0];

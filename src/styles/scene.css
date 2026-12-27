@@ -151,7 +151,7 @@ footer{align-items:center}
   .skies{gap:11px}.skies button{width:32px;height:32px}.skies b{font-size:12px}
   .scenery:after{background:linear-gradient(90deg,#092349b5,transparent 70%),linear-gradient(0deg,#051d40a1,transparent 22%)}
 }
-#radar{position:absolute;top:88px;left:2.8vw;width:144px;height:144px;filter:drop-shadow(0 4px 9px #13212b4a)}
+#radar{position:absolute;top:88px;left:2.8vw;width:144px;height:144px;border-radius:50%;box-shadow:0 4px 10px #13212b55}
 .flying #radar,.riding #radar,.riding #aim,.riding #joystick,.riding #jump,.riding #markers,.riding .walk-hint,.riding #use{display:none}
 .alight{position:absolute;left:50%;bottom:6%;translate:-50%;color:var(--accent)}
 .ferris-ui{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
