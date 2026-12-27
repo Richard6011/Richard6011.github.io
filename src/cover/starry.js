@@ -49,10 +49,10 @@ export function createStarryLayout(width, height) {
         { x: 0.23, y: 0.21, r: 0.105, strength: 0.72 },
       ];
 
-  // 右上角克制暖金弯月，避开左侧标题与右侧列车车顶
+  // 右上角克制纤细的远景弯月：刻意缩小体积与光晕，避免喧宾夺主变成刺眼的“大月亮”
   const moon = portrait
-    ? { x: 0.81, y: 0.125, radius: unit * 0.036, haloRadius: unit * 0.135 }
-    : { x: 0.84, y: 0.185, radius: unit * 0.038, haloRadius: unit * 0.155 };
+    ? { x: 0.82, y: 0.12, radius: unit * 0.019, haloRadius: unit * 0.062 }
+    : { x: 0.85, y: 0.175, radius: unit * 0.020, haloRadius: unit * 0.068 };
 
   // 精简、有主次节奏的暖琥珀星群，避开左侧文字正后方的高对比干扰区
   const rawStars = portrait
@@ -83,8 +83,9 @@ export function createStarryLayout(width, height) {
     y: ny * height,
     nx,
     ny,
-    radius: unit * (0.013 + size * 0.017),
-    glow,
+    // 星体晕环克制收敛，点缀在群青涡旋之间而非抢夺视觉中心
+    radius: unit * (0.009 + size * 0.012),
+    glow: glow * 0.82,
     phase: idx * 1.23 + 0.35,
     speed: 0.38 + (idx % 4) * 0.10,
   }));
@@ -151,14 +152,14 @@ export function sampleStarryFlow(nx, ny, layout) {
     swirl = Math.max(swirl, falloff * Math.min(1, Math.abs(v.strength)));
   }
 
-  // 弯月周边柔和绕流，使天空笔触自然簇拥着月晕而非生硬穿过
+  // 弯月周边极轻的绕流，不破坏右侧主星云气流
   const mDx = (nx - layout.moon.x) * aspect;
   const mDy = ny - layout.moon.y;
   const mDist = Math.hypot(mDx, mDy) + 1e-4;
-  const mEnv = Math.exp(-(mDist * mDist) / 0.015);
-  swirlVx += (-mDy / mDist) * mEnv * 0.95;
-  swirlVy += (mDx / mDist) * mEnv * 0.95;
-  swirlWeight += mEnv * 0.95;
+  const mEnv = Math.exp(-(mDist * mDist) / 0.0055);
+  swirlVx += (-mDy / mDist) * mEnv * 0.55;
+  swirlVy += (mDx / mDist) * mEnv * 0.55;
+  swirlWeight += mEnv * 0.55;
 
   // 平滑混合基础风流与涡旋主导流（涡旋权重高时直接形成完整卷曲螺旋）
   const blend = Math.min(0.94, swirlWeight);
@@ -397,39 +398,36 @@ function drawPaintedStar(ctx, star, rand, unit) {
   }
 }
 
-// 绘制油画风雕塑感弯月：尖梢收拢的新月造型 + 致密交错的暖琥珀与群青油画笔触晕环。
+// 绘制克制纤细的油画弯月：小巧柔和的暖琥珀月牙 + 极轻两层松散油画笔触微晕，绝不喧宾夺主。
 function drawPaintedMoon(ctx, layout, rand) {
   const { px: mx, py: my, radius, haloRadius } = layout.moon;
   const u = layout.unit;
 
-  // 柔和月晕底色
-  const wash = ctx.createRadialGradient(mx, my, radius * 0.2, mx, my, haloRadius * 1.42);
-  wash.addColorStop(0, 'rgba(240, 206, 128, 0.36)');
-  wash.addColorStop(0.28, 'rgba(196, 154, 76, 0.18)');
-  wash.addColorStop(0.62, 'rgba(42, 74, 124, 0.09)');
+  // 极克制的低饱和暖琥珀微光
+  const wash = ctx.createRadialGradient(mx, my, radius * 0.25, mx, my, haloRadius * 1.35);
+  wash.addColorStop(0, 'rgba(226, 190, 114, 0.18)');
+  wash.addColorStop(0.36, 'rgba(176, 138, 68, 0.09)');
+  wash.addColorStop(0.72, 'rgba(38, 68, 116, 0.04)');
   wash.addColorStop(1, 'rgba(8, 20, 44, 0)');
   ctx.globalAlpha = 1;
   ctx.fillStyle = wash;
   ctx.beginPath();
-  ctx.arc(mx, my, haloRadius * 1.42, 0, Math.PI * 2);
+  ctx.arc(mx, my, haloRadius * 1.35, 0, Math.PI * 2);
   ctx.fill();
 
-  // 五圈紧密编织、由暖金渐变到深群青的油画月晕笔触（完全消除机械虚线环感）
+  // 仅保留两圈松散柔和、低对比的短笔触晕圈，彻底去除刺眼的亮黄“靶心大环”
   const rings = [
-    { r: haloRadius * 0.96, count: 28, col: '#24477d', hi: '#4b739e', w: u * 0.0052, a: 0.42 },
-    { r: haloRadius * 0.76, count: 24, col: '#4a6584', hi: '#828b88', w: u * 0.0050, a: 0.40 },
-    { r: haloRadius * 0.58, count: 20, col: '#957a44', hi: '#c29e54', w: u * 0.0052, a: 0.52 },
-    { r: haloRadius * 0.41, count: 16, col: '#be984c', hi: '#e3c274', w: u * 0.0050, a: 0.62 },
-    { r: haloRadius * 0.28, count: 12, col: '#d8b666', hi: '#f2dba0', w: u * 0.0044, a: 0.68 },
+    { r: haloRadius * 0.88, count: 16, col: '#284a7d', hi: '#4c719a', w: u * 0.0036, a: 0.30 },
+    { r: haloRadius * 0.56, count: 12, col: '#8e7342', hi: '#b89652', w: u * 0.0034, a: 0.36 },
   ];
 
   for (const ring of rings) {
     const step = (Math.PI * 2) / ring.count;
     for (let i = 0; i < ring.count; i++) {
-      const a0 = i * step + (rand() - 0.5) * step * 0.6;
-      const span = step * (0.72 + rand() * 0.42);
-      const r0 = ring.r * (0.89 + rand() * 0.22);
-      const r1 = r0 * (0.95 + rand() * 0.10);
+      const a0 = i * step + (rand() - 0.5) * step * 0.65;
+      const span = step * (0.58 + rand() * 0.38);
+      const r0 = ring.r * (0.88 + rand() * 0.24);
+      const r1 = r0 * (0.94 + rand() * 0.12);
       const midA = a0 + span * 0.5;
       const pts = [
         [mx + Math.cos(a0) * r0, my + Math.sin(a0) * r0],
@@ -439,70 +437,59 @@ function drawPaintedMoon(ctx, layout, rand) {
       drawImpastoStroke(
         ctx,
         pts,
-        Math.max(1.4, ring.w * (0.78 + rand() * 0.44)),
+        Math.max(1.2, ring.w * (0.76 + rand() * 0.42)),
         ring.col,
-        rand() > 0.3 ? ring.hi : null,
-        ring.a * (0.75 + rand() * 0.35)
+        rand() > 0.45 ? ring.hi : null,
+        ring.a * (0.72 + rand() * 0.36)
       );
     }
   }
 
-  // 用双圆相交构造优雅收尖的新月轮廓（替代圆头粗弧线带来的生硬“C”字感）
+  // 纤细收尖的弯月造型，不再铺设暗色圆盘底衬，避免看起来像一枚圆形徽章
   ctx.save();
   ctx.translate(mx, my);
-  ctx.rotate(-0.28);
+  ctx.rotate(-0.32);
 
-  // 淡淡的暗月面衬底
-  ctx.globalAlpha = 0.42;
-  ctx.fillStyle = '#152b54';
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.94, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 构造尖梢优美的新月裁剪路径：外圆减去向左上偏移的内圆
   const rOut = radius * 0.96;
-  const rIn = radius * 0.80;
-  const offX = -radius * 0.36;
-  const offY = -radius * 0.10;
-  // 通过临时离屏迷你画布做 destination-out 挖空，避免影响底层星空像素
-  const size = Math.ceil(radius * 2.6);
+  const rIn = radius * 0.84;
+  const offX = -radius * 0.30;
+  const offY = -radius * 0.08;
+  const size = Math.ceil(radius * 2.8);
   const half = size * 0.5;
   const moonTile = document.createElement('canvas');
   moonTile.width = size;
   moonTile.height = size;
   const mc = moonTile.getContext('2d');
 
-  // 暖金厚涂底色
-  const mGrad = mc.createRadialGradient(half + radius * 0.22, half, radius * 0.1, half, half, rOut);
-  mGrad.addColorStop(0, '#f7e4ad');
-  mGrad.addColorStop(0.55, '#e2bc6b');
-  mGrad.addColorStop(1, '#c29342');
+  // 克制的暖琥珀奶油金厚涂底色
+  const mGrad = mc.createRadialGradient(half + radius * 0.2, half, radius * 0.1, half, half, rOut);
+  mGrad.addColorStop(0, '#f0daa0');
+  mGrad.addColorStop(0.58, '#d4af62');
+  mGrad.addColorStop(1, '#ae843c');
   mc.fillStyle = mGrad;
   mc.beginPath();
   mc.arc(half, half, rOut, 0, Math.PI * 2);
   mc.fill();
 
-  // 在月面上添几笔细微的暖金油画笔触肌理
   mc.lineCap = 'round';
-  for (let i = 0; i < 14; i++) {
-    const a = -1.2 + rand() * 2.4;
-    const rr = radius * (0.48 + rand() * 0.42);
-    mc.globalAlpha = 0.35 + rand() * 0.35;
-    mc.strokeStyle = rand() > 0.45 ? '#faebc0' : '#cf9f48';
-    mc.lineWidth = Math.max(1.2, radius * (0.07 + rand() * 0.08));
+  for (let i = 0; i < 8; i++) {
+    const a = -1.1 + rand() * 2.2;
+    const rr = radius * (0.52 + rand() * 0.38);
+    mc.globalAlpha = 0.28 + rand() * 0.28;
+    mc.strokeStyle = rand() > 0.45 ? '#f5e4b4' : '#be9244';
+    mc.lineWidth = Math.max(1.0, radius * (0.07 + rand() * 0.08));
     mc.beginPath();
-    mc.arc(half, half, rr, a, a + 0.32 + rand() * 0.26);
+    mc.arc(half, half, rr, a, a + 0.30 + rand() * 0.24);
     mc.stroke();
   }
 
-  // 挖出内弧形成锐利温润的弯月尖角
   mc.globalCompositeOperation = 'destination-out';
   mc.globalAlpha = 1;
   mc.beginPath();
   mc.arc(half + offX, half + offY, rIn, 0, Math.PI * 2);
   mc.fill();
 
-  ctx.globalAlpha = 0.96;
+  ctx.globalAlpha = 0.88;
   ctx.drawImage(moonTile, -half, -half);
   ctx.restore();
 }
@@ -852,14 +839,14 @@ export function renderStarryFrame(ctx, baked, timeSec) {
 
   const moonBreath = 0.5 + 0.5 * Math.sin(timeSec * 0.34 + 1.1);
   const { px: mx, py: my, radius, haloRadius } = layout.moon;
-  const moonGlow = ctx.createRadialGradient(mx, my, radius * 0.3, mx, my, haloRadius * (1.02 + 0.10 * moonBreath));
-  moonGlow.addColorStop(0, `rgba(245, 220, 152, ${(0.06 + 0.07 * moonBreath).toFixed(3)})`);
-  moonGlow.addColorStop(0.55, `rgba(208, 168, 86, ${(0.025 + 0.045 * moonBreath).toFixed(3)})`);
-  moonGlow.addColorStop(1, 'rgba(208, 168, 86, 0)');
+  const moonGlow = ctx.createRadialGradient(mx, my, radius * 0.3, mx, my, haloRadius * (1.0 + 0.08 * moonBreath));
+  moonGlow.addColorStop(0, `rgba(235, 206, 138, ${(0.035 + 0.04 * moonBreath).toFixed(3)})`);
+  moonGlow.addColorStop(0.55, `rgba(196, 156, 78, ${(0.015 + 0.025 * moonBreath).toFixed(3)})`);
+  moonGlow.addColorStop(1, 'rgba(196, 156, 78, 0)');
   ctx.globalAlpha = 1;
   ctx.fillStyle = moonGlow;
   ctx.beginPath();
-  ctx.arc(mx, my, haloRadius * 1.15, 0, Math.PI * 2);
+  ctx.arc(mx, my, haloRadius * 1.12, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.globalAlpha = 1;

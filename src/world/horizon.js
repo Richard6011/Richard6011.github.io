@@ -70,16 +70,17 @@ export function horizon(scene,updates) {
         cloud+=rimCol*exp(-radius*3.8)*(period>1.5?.20:.26);
         sky=mix(sky,cloud,max(clouds*cloudAlpha,1.-smoothstep(-.2,.06,d.y)));
         vec3 halo=period>1.5?vec3(.82,.63,.30):vec3(1.,.64,.26);
-        // 光晕叠在云上时减半，并按时段调增益：星夜用克制的同心琥珀月晕呼应油画笔触。
-        float ringWave=period>1.5?(1.+.16*sin(radius*52.-time*.25)):1.;
-        float glare=(.32*exp(-radius*4.8)+.36*exp(-radius*15.)+.14*exp(-radius*2.3))*ringWave;
+        // 光晕叠在云上时减半，星夜缩小月盘并大幅收敛月晕，避免天穹正中出现刺眼的巨大圆月。
+        float ringWave=period>1.5?(1.+.10*sin(radius*68.-time*.22)):1.;
+        float glare=(period>1.5?(.22*exp(-radius*7.5)+.24*exp(-radius*22.)+.08*exp(-radius*3.8)):(.32*exp(-radius*4.8)+.36*exp(-radius*15.)+.14*exp(-radius*2.3)))*ringWave;
         sky+=halo*glare*haloGain*(1.-.5*clouds);
-        float disk=1.-smoothstep(.058,.062,radius);
-        vec3 diskCol=period>1.5?vec3(.96,.87,.65):vec3(1.,.99,.85);
+        float diskR=period>1.5?.027:.058;
+        float disk=1.-smoothstep(diskR,diskR+.0035,radius);
+        vec3 diskCol=period>1.5?vec3(.92,.82,.58):vec3(1.,.99,.85);
         if(period>1.5&&disk>.01){
           // 月面轻微油画肌理，避免夜晚月亮像纯白贴片
-          float maria=noise(d.xy*36.+vec2(3.1,1.7));
-          diskCol*=mix(.86,1.,smoothstep(.3,.78,maria));
+          float maria=noise(d.xy*48.+vec2(3.1,1.7));
+          diskCol*=mix(.84,1.,smoothstep(.3,.78,maria));
         }
         sky=mix(sky,diskCol,disk);
         gl_FragColor=vec4(sky,1.);
@@ -100,7 +101,7 @@ export function horizon(scene,updates) {
       cloudShade:day?'#8fa9cc':i===1?'#9c6a8e':'#102145'
     };
     for(const [key,hex] of Object.entries(colors))u[key].value.set(hex).convertLinearToSRGB();
-    u.haloGain.value=[.42,1,.68][i];
+    u.haloGain.value=[.42,1,.38][i];
     u.cloudAlpha.value=[.86,1,.46][i];
     u.warmBand.value=[.07,0,0][i];
     // 落日、星夜保持原有云色，只给晴天加云影层次。
