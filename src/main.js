@@ -8,7 +8,7 @@ import {icon,drawIcons} from './icons.js';
 import {soundscape} from './media.js';
 import {places} from './data.js';
 import {createPanels} from './panels.js';
-import {paintSky,panoramas} from './cover/sky.js';
+import {createSkyController,panoramas} from './cover/sky.js';
 import {initLanding} from './landing.js';
 
 const $=selector=>document.querySelector(selector);
@@ -36,7 +36,9 @@ function sync(resume=false){
   $('#hud').hidden=!inMap;stage.hidden=!mission;
   if(!wasAtHome&&atHome&&savedScrollY)window.scrollTo({top:savedScrollY,behavior:'instant'});
   wasAtHome=atHome;
-  express?.active(visible&&atHome&&(landing?.isHeroVisible()??true));
+  const heroActive=visible&&atHome&&(landing?.isHeroVisible()??true);
+  express?.active(heroActive);
+  skyView.active(heroActive);
   world?.active(visible&&inMap);
   mission?.active(visible);
   if(atHome)landing?.syncScroll();
@@ -62,17 +64,18 @@ const ready=new Promise(resolve=>{
   document.head.append(script);
 });
 
+const skyView=createSkyController($('#weather'));
 function changeSky(step=0){
   sky=(sky+step+panoramas.length)%panoramas.length;
   $('#sky-name').textContent=panoramas[sky].name;
   $('#sky-index').textContent='0'+(sky+1)+' / 03';
   document.documentElement.dataset.scene=['sky','sunset','night'][sky];
-  paintSky($('#weather'),sky);
+  skyView.setSky(sky);
   express?.setSky(sky);
   world?.setSky(sky);
 }
 changeSky();
-window.addEventListener('resize',()=>changeSky());
+window.addEventListener('resize',()=>skyView.resize());
 // 首屏下方长内容挂载后可能出现滚动条，监听画布容器尺寸变化确保 #weather 与实际可视宽度 1:1 对齐。
 if(typeof ResizeObserver!=='undefined'){
   let lastW=0,lastH=0;
@@ -81,7 +84,7 @@ if(typeof ResizeObserver!=='undefined'){
     if(!el||!el.clientWidth||!el.clientHeight)return;
     if(el.clientWidth===lastW&&el.clientHeight===lastH)return;
     lastW=el.clientWidth;lastH=el.clientHeight;
-    paintSky(el,sky);
+    skyView.resize();
   }).observe($('#hero'));
 }
 document.querySelectorAll('.skies button').forEach((b,i)=>b.onclick=()=>changeSky(i?1:-1));

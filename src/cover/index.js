@@ -109,8 +109,13 @@ export function createExpress(renderer){
     },
     setSky(i){
       const p=panoramas[i];
-      ambient.color.set(p.fill).lerp(new T.Color(0xffffff),[.1,.53,.67][i]);sun.color.set(p.sun);
-      scene.fog.color.set(p.fog);sun.intensity=[2.27,2.37,2.12][i];ambient.intensity=[1.69,2.12,2.54][i];
+      // 星夜模式保留深群青暗部反射与克制暖月光，让列车既清晰立体又融入梵高星空氛围。
+      ambient.color.set(p.fill).lerp(new T.Color(0xffffff),[.1,.53,.42][i]);
+      ambient.groundColor.set([0xd2c7d1,0xd8b8b8,0x273b63][i]);
+      sun.color.set(p.sun);
+      scene.fog.color.set(p.fog);
+      sun.intensity=[2.27,2.37,2.08][i];
+      ambient.intensity=[1.69,2.12,1.95][i];
     }
   };
 }

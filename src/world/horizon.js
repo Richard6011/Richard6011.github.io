@@ -28,18 +28,28 @@ export function horizon(scene,updates) {
         // 地平线一条很薄的暖色气带，模仿海报里“蓝天—暖雾—海面”的层次，而不是用高亮白提亮。
         sky+=vec3(1.,.78,.6)*warmBand*exp(-h*16.);
         if(period>1.5){
-          // 八面体上半球投影，星点随方向固定，避免镜头环绕时经度接缝闪烁。
-          vec2 p=190.*d.xz/(abs(d.x)+h+abs(d.z));
+          // 梵高星空风格的三维夜穹：改用无接缝上半球投影坐标，彻底消除正北方向的经度接缝。
+          vec2 domeP=d.xz/(abs(d.x)+h+abs(d.z)+.12);
+          float warp=noise(domeP*4.2+vec2(time*.012,.4))*6.28318;
+          vec2 swirlDir=vec2(cos(warp),sin(warp));
+          float strokes=noise(domeP*9.5+swirlDir*.85+vec2(time*.014,0.));
+          float fineStrokes=noise(domeP*19.0-swirlDir*.55-vec2(time*.009,0.));
+          float band=exp(-pow((d.x*.52-d.y*.66+d.z*.48+.14)*3.6,2.));
+          vec3 ultramarine=vec3(.11,.23,.48);
+          vec3 ochreTint=vec3(.62,.49,.26);
+          sky+=ultramarine*(strokes*.36+fineStrokes*.20)*smoothstep(.04,.38,h);
+          sky+=mix(ultramarine*1.15,ochreTint,.24)*band*(.32+.68*strokes)*smoothstep(.08,.36,h)*.40;
+
+          // 柔和暖琥珀星点：用无接缝八面体投影 + 柔光晕环与微弱呼吸代替生硬白点
+          vec2 p=140.*d.xz/(abs(d.x)+h+abs(d.z));
           vec2 cell=floor(p);
           float seed=hash(cell);
           float r=length(fract(p)-.5);
-          float star=(1.-smoothstep(.03,.22,r))*(.76+.24*sin(time*2.2+seed*2000.));
-          vec3 starCol=mix(vec3(.82,.92,1.),vec3(1.,.91,.74),step(.984,seed));
-          sky+=starCol*star*step(.954,seed)*smoothstep(.02,.21,h);
-          // 斜跨天穹的柔和银河光带，让星夜天空拥有明暗层次而不是均匀黑底。
-          float band=exp(-pow((d.x*.56-d.y*.68+d.z*.47+.12)*4.4,2.));
-          float dust=noise(d.xz*6.5+vec2(d.y*3.2,1.7))*.6+noise(d.xz*14.2)*.4;
-          sky+=vec3(.16,.28,.54)*band*(.35+.65*dust)*smoothstep(.06,.34,h);
+          float breath=.78+.22*sin(time*1.05+seed*1200.);
+          float core=exp(-r*r*44.)*breath;
+          float aura=exp(-r*r*8.5)*breath*.32;
+          vec3 starCol=mix(vec3(.92,.78,.48),vec3(.98,.90,.68),step(.982,seed));
+          sky+=starCol*(core+aura)*step(.962,seed)*smoothstep(.04,.24,h)*.85;
         }
         vec2 uv=d.xz/(abs(d.y)+.15)*1.28+vec2(time*.009,0.);
         float f=.55*noise(uv)+.26*noise(uv*2.13)+.13*noise(uv*4.7)+.06*noise(uv*9.8);
@@ -55,18 +65,19 @@ export function horizon(scene,updates) {
         vec3 cloud=mix(cloudBase,cloudTop,smoothstep(0.,.54,h));
         cloud=mix(cloud,cloudShade,shadeMix*(1.-lit));
         if(d.y<.01)cloud=mix(cloudBase,cloudTop,f);
-        // 太阳/月亮附近云层增加微弱前向散射银边/金边
-        vec3 rimCol=period>1.5?vec3(.42,.74,1.):vec3(1.,.86,.62);
-        cloud+=rimCol*exp(-radius*3.8)*.26;
+        // 太阳/月亮附近云层增加微弱前向散射暖金边
+        vec3 rimCol=period>1.5?vec3(.78,.62,.34):vec3(1.,.86,.62);
+        cloud+=rimCol*exp(-radius*3.8)*(period>1.5?.20:.26);
         sky=mix(sky,cloud,max(clouds*cloudAlpha,1.-smoothstep(-.2,.06,d.y)));
-        vec3 halo=period>1.5?vec3(.26,.65,1.):vec3(1.,.64,.26);
-        // 光晕叠在云上时减半，并按时段调增益：晴天云已经很亮，再叠宽光晕会把地平线全部过曝成白色。
-        float glare=.36*exp(-radius*4.8)+.42*exp(-radius*15.)+.18*exp(-radius*2.2);
+        vec3 halo=period>1.5?vec3(.82,.63,.30):vec3(1.,.64,.26);
+        // 光晕叠在云上时减半，并按时段调增益：星夜用克制的同心琥珀月晕呼应油画笔触。
+        float ringWave=period>1.5?(1.+.16*sin(radius*52.-time*.25)):1.;
+        float glare=(.32*exp(-radius*4.8)+.36*exp(-radius*15.)+.14*exp(-radius*2.3))*ringWave;
         sky+=halo*glare*haloGain*(1.-.5*clouds);
         float disk=1.-smoothstep(.058,.062,radius);
-        vec3 diskCol=period>1.5?vec3(.88,.98,1.):vec3(1.,.99,.85);
+        vec3 diskCol=period>1.5?vec3(.96,.87,.65):vec3(1.,.99,.85);
         if(period>1.5&&disk>.01){
-          // 月面轻微阴影质感，避免夜晚月亮像纯白贴片
+          // 月面轻微油画肌理，避免夜晚月亮像纯白贴片
           float maria=noise(d.xy*36.+vec2(3.1,1.7));
           diskCol*=mix(.86,1.,smoothstep(.3,.78,maria));
         }
@@ -86,11 +97,11 @@ export function horizon(scene,updates) {
     const colors={
       edge:day?'#86c9e4':p.sky[2],topColor:day?'#2b88d2':p.sky[0],
       cloudTop:day?'#fbf4e6':p.cloud[0],cloudBase:day?'#c4dcef':p.cloud[i?2:1],
-      cloudShade:day?'#8fa9cc':i===1?'#9c6a8e':'#22396b'
+      cloudShade:day?'#8fa9cc':i===1?'#9c6a8e':'#102145'
     };
     for(const [key,hex] of Object.entries(colors))u[key].value.set(hex).convertLinearToSRGB();
-    u.haloGain.value=[.42,1,1][i];
-    u.cloudAlpha.value=[.86,1,.6][i];
+    u.haloGain.value=[.42,1,.68][i];
+    u.cloudAlpha.value=[.86,1,.46][i];
     u.warmBand.value=[.07,0,0][i];
     // 落日、星夜保持原有云色，只给晴天加云影层次。
     u.shadeMix.value=[.62,0,0][i];

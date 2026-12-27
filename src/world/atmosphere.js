@@ -7,7 +7,7 @@ function buildEnvTexture(renderer, period) {
   const palettes = [
     ['#1b6ec2', '#52b8ea', '#cfefff', '#fff5d6', '#7ba4bd'],
     ['#3d3578', '#b86ea6', '#ff9d74', '#ffdf9e', '#6f506e'],
-    ['#050e2e', '#122860', '#234a8a', '#6cc8e8', '#152544'],
+    ['#050c1f', '#0d204a', '#18346a', '#e6c278', '#0c1830'],
   ];
   const [zenith, mid, horizon, sunCol, ground] = palettes[period];
   const c = document.createElement('canvas');
@@ -514,11 +514,11 @@ export function createAtmosphere(scene, updates, texture, lamps, renderer) {
     pools.material.opacity = period === 1 ? .26 : .52;
 
     // 柔边云雾海与下方波光星湖配色
-    cloudSea.mat.color.set([0xffffff, 0xffd2b8, 0x6f96cf][period]);
-    cloudSea.mat.opacity = [.42, .38, .28][period];
-    cloudSea.lakeUniforms.deepCol.value.set([0x145d82, 0x2c3761, 0x09243d][period]);
-    cloudSea.lakeUniforms.shallowCol.value.set([0x2ea0b8, 0x7b5d7a, 0x185c78][period]);
-    cloudSea.lakeUniforms.glintCol.value.set([0xfff6d2, 0xffcf88, 0x9be6ff][period]);
+    cloudSea.mat.color.set([0xffffff, 0xffd2b8, 0x45669a][period]);
+    cloudSea.mat.opacity = [.42, .38, .24][period];
+    cloudSea.lakeUniforms.deepCol.value.set([0x145d82, 0x2c3761, 0x071329][period]);
+    cloudSea.lakeUniforms.shallowCol.value.set([0x2ea0b8, 0x7b5d7a, 0x132c52][period]);
+    cloudSea.lakeUniforms.glintCol.value.set([0xfff6d2, 0xffcf88, 0xe4be73][period]);
 
     // 白天/落日飞鸟，落日/星夜天灯与萤火，星夜流星
     birds.visible = period < 2;
