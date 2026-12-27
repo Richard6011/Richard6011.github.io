@@ -6,6 +6,8 @@ import {
   sampleStarryFlow,
   traceBrushStroke,
   starryPixelRatio,
+  createStarryDomeLayout,
+  sampleDomeFlow,
 } from '../src/cover/starry.js';
 import { panoramas } from '../src/cover/sky.js';
 
@@ -87,4 +89,22 @@ test('星空画布渲染倍率控制像素预算以保障滚动与首屏流畅�
   assert.ok(3840 * 2160 * r4k * r4k <= 2_650_000, '4K 视口下应限制总像素预算');
   const r1080 = starryPixelRatio(1920, 1080);
   assert.ok(r1080 >= 1 && r1080 <= 1.75);
+});
+
+test('三维广场 360° 油画夜穹流场在经度 0/1 边界完全连续且构图克制', () => {
+  const dome = createStarryDomeLayout(2048, 1024);
+  assert.equal(dome.vortices.length, 5);
+  assert.ok(dome.moon.radius < dome.height * 0.02, '广场弯月半径应克制，避免变成巨大圆盘');
+  assert.ok(dome.moon.py < dome.horizon);
+  for (const star of dome.stars) {
+    assert.ok(star.y > 0 && star.y < dome.horizon, '星群应位于上半球天穹');
+  }
+
+  // 在多个仰角上验证 u=0 与 u=1 处切向量严格一致，确保 360° 环视零接缝
+  for (const v of [0.16, 0.28, 0.38, 0.46]) {
+    const f0 = sampleDomeFlow(0, v, dome);
+    const f1 = sampleDomeFlow(1, v, dome);
+    assert.ok(Math.abs(f0.vx - f1.vx) < 1e-6 && Math.abs(f0.vy - f1.vy) < 1e-6, `u=0 与 u=1 在 v=${v} 处流向应一致`);
+    assert.ok(Math.abs(Math.hypot(f0.vx, f0.vy) - 1) < 1e-6);
+  }
 });

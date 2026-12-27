@@ -860,3 +860,395 @@ export function starryPixelRatio(cssW, cssH) {
     maxPixels: 2_600_000,
   });
 }
+
+// ============ 360° 三维广场等距柱状油画夜穹 ============
+// 与首页共享同一套深群青/午夜蓝/克制暖琥珀油画体系，让玩家进入星轨广场后抬头即见完整的梵高涡旋油画苍穹。
+
+// 规划 360° 全景天穹构图：
+// u = 0.5 正对北侧（-Z，广场出生朝向），v = 0 为天顶，v = 0.5 为地平线。
+// 所有坐标在 u 方向严格按 1.0 周期首尾衔接，确保 360° 环视零接缝。
+export function createStarryDomeLayout(width, height) {
+  const horizon = height * 0.5;
+  const unit = height * 0.54;
+
+  // 五组绕天球排布的涡旋（正北双主涡旋呼应《星空》中心阴阳漩涡，东/西/南侧各布副涡旋让任意朝向都有层次）
+  const vortices = [
+    { u: 0.44, v: 0.30, r: 0.088, strength: 1.32 },
+    { u: 0.54, v: 0.35, r: 0.072, strength: -1.18 },
+    { u: 0.77, v: 0.31, r: 0.082, strength: 1.15 },
+    { u: 0.18, v: 0.32, r: 0.080, strength: -1.12 },
+    { u: 0.94, v: 0.27, r: 0.068, strength: 0.92 },
+  ];
+
+  // 小巧克制的暖琥珀弯月，位于北偏东（与广场三维月光方向一致），绝不做刺眼大圆盘
+  const moon = {
+    u: 0.59,
+    v: 0.275,
+    px: 0.59 * width,
+    py: 0.275 * height,
+    radius: height * 0.0155,
+    haloRadius: height * 0.052,
+  };
+
+  // 均匀错落分布于 360° 上半球的 18 颗暖琥珀油画星晕（仰角约 14°–64°）
+  const rawStars = [
+    [0.06, 0.25, 0.85, 0.76],
+    [0.12, 0.38, 0.65, 0.62],
+    [0.24, 0.20, 0.95, 0.82],
+    [0.31, 0.34, 0.72, 0.68],
+    [0.37, 0.23, 0.90, 0.80],
+    [0.48, 0.21, 1.05, 0.86],
+    [0.52, 0.41, 0.68, 0.64],
+    [0.64, 0.36, 0.84, 0.76],
+    [0.68, 0.21, 0.78, 0.72],
+    [0.73, 0.41, 0.64, 0.60],
+    [0.83, 0.22, 0.96, 0.84],
+    [0.89, 0.36, 0.74, 0.68],
+    [0.98, 0.21, 0.82, 0.74],
+    [0.29, 0.14, 0.62, 0.58],
+    [0.57, 0.15, 0.70, 0.64],
+    [0.79, 0.15, 0.66, 0.60],
+    [0.41, 0.42, 0.60, 0.56],
+    [0.15, 0.16, 0.68, 0.62],
+  ];
+
+  const stars = rawStars.map(([u, v, size, glow]) => ({
+    u,
+    v,
+    x: u * width,
+    y: v * height,
+    radius: height * (0.008 + size * 0.0095),
+    glow: glow * 0.84,
+  }));
+
+  return { width, height, horizon, unit, vortices, moon, stars };
+}
+
+// 严格按 u ∈ [0, 1) 周期连续的 360° 球面涡旋流场，确保跨过经度 0/2π 接缝时切向量完全一致。
+export function sampleDomeFlow(u, v, layout) {
+  const nu = ((u % 1) + 1) % 1;
+  const tau = Math.PI * 2;
+  // 沿整周做 2 次柔和起伏的星云主浪（整数倍周期保证 0 与 1 处数值和导数完全重合）
+  const waveV = 0.31 + 0.048 * Math.sin(nu * tau * 2 - 0.5) - 0.022 * Math.cos(nu * tau);
+  const bandDist = (v - waveV) / 0.135;
+  const bandEnv = Math.exp(-bandDist * bandDist * 0.95);
+
+  let windVx = 0.88 + 0.32 * bandEnv + 0.10 * Math.sin(v * tau * 3.5 + nu * tau);
+  let windVy = (0.048 * tau * 2 * Math.cos(nu * tau * 2 - 0.5)
+    + 0.022 * tau * Math.sin(nu * tau)) * 0.28 * (0.65 + 0.6 * bandEnv);
+  const wMag = Math.hypot(windVx, windVy) || 1;
+  windVx /= wMag;
+  windVy /= wMag;
+
+  let swirlVx = 0;
+  let swirlVy = 0;
+  let swirlWeight = 0;
+  let swirl = 0;
+
+  // 等距柱状贴图宽高比 2:1，按最短环绕经度差乘以 2 映射到近似各向同性距离
+  for (let i = 0; i < layout.vortices.length; i++) {
+    const vt = layout.vortices[i];
+    let du = nu - vt.u;
+    if (du > 0.5) du -= 1;
+    if (du < -0.5) du += 1;
+    const dx = du * 2;
+    const dy = v - vt.v;
+    const dist = Math.hypot(dx, dy) + 1e-4;
+    const sigma = vt.r * 1.15;
+    const falloff = Math.exp(-(dist * dist) / (sigma * sigma));
+    const sign = vt.strength >= 0 ? 1 : -1;
+    const tx = (-dy / dist) * sign - (dx / dist) * 0.18;
+    const ty = (dx / dist) * sign - (dy / dist) * 0.18;
+    const w = falloff * Math.abs(vt.strength);
+    swirlVx += tx * w;
+    swirlVy += ty * w;
+    swirlWeight += w;
+    swirl = Math.max(swirl, falloff * Math.min(1, Math.abs(vt.strength)));
+  }
+
+  const blend = Math.min(0.94, swirlWeight);
+  let vx, vy;
+  if (swirlWeight > 1e-4) {
+    const sMag = Math.hypot(swirlVx, swirlVy) || 1;
+    vx = windVx * (1 - blend) + (swirlVx / sMag) * blend;
+    vy = windVy * (1 - blend) + (swirlVy / sMag) * blend;
+  } else {
+    vx = windVx;
+    vy = windVy;
+  }
+
+  const mag = Math.hypot(vx, vy) || 1;
+  return {
+    vx: vx / mag,
+    vy: vy / mag,
+    swirl: Math.min(1, swirl),
+    energy: Math.min(1, bandEnv * 0.68 + swirl * 0.72),
+  };
+}
+
+// 跨左右边界无缝绘制辅助：若笔触触及 0 或 width 边缘，同时在另一端补绘偏移副本。
+function drawWrappedStroke(ctx, pts, width, baseColor, highlightColor, alpha, shadowColor, canvasW) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i][0] < minX) minX = pts[i][0];
+    if (pts[i][0] > maxX) maxX = pts[i][0];
+  }
+  const pad = width + 4;
+  drawImpastoStroke(ctx, pts, width, baseColor, highlightColor, alpha, shadowColor);
+  if (minX < pad) {
+    const shifted = pts.map(([x, y]) => [x + canvasW, y]);
+    drawImpastoStroke(ctx, shifted, width, baseColor, highlightColor, alpha, shadowColor);
+  }
+  if (maxX > canvasW - pad) {
+    const shifted = pts.map(([x, y]) => [x - canvasW, y]);
+    drawImpastoStroke(ctx, shifted, width, baseColor, highlightColor, alpha, shadowColor);
+  }
+}
+
+function traceDomeStroke(startX, startY, steps, stepLen, layout) {
+  const pts = [[startX, startY]];
+  let x = startX;
+  let y = startY;
+  const invW = 1 / Math.max(1, layout.width);
+  const invH = 1 / Math.max(1, layout.height);
+  let energySum = 0;
+  let swirlMax = 0;
+
+  for (let i = 0; i < steps; i++) {
+    const v1 = Math.max(0.02, Math.min(0.495, y * invH));
+    const f1 = sampleDomeFlow(x * invW, v1, layout);
+    // 贴近天顶时拉宽水平步长以抵消球面极点收拢，避免抬头仰望出现星放射畸变
+    const polarBoost = 1 / Math.max(0.32, Math.sin(v1 * Math.PI));
+    const midX = x + f1.vx * stepLen * 0.5 * Math.min(2.4, polarBoost);
+    const midY = y + f1.vy * stepLen * 0.5;
+    const v2 = Math.max(0.02, Math.min(0.495, midY * invH));
+    const f2 = sampleDomeFlow(midX * invW, v2, layout);
+    x += f2.vx * stepLen * Math.min(2.4, polarBoost);
+    y += f2.vy * stepLen;
+    pts.push([x, y]);
+    energySum += f2.energy;
+    if (f2.swirl > swirlMax) swirlMax = f2.swirl;
+  }
+
+  return {
+    pts,
+    energy: energySum / Math.max(1, steps),
+    swirl: swirlMax,
+  };
+}
+
+// 预烘焙 360° 无缝等距柱状梵高星空油画贴图，供三维星轨广场天穹单次纹理采样。
+export function bakeStarryDome(width = 2048, height = 1024) {
+  const layout = createStarryDomeLayout(width, height);
+  const rand = createRng(188906);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  const { horizon, unit: u } = layout;
+
+  // 1. 深午夜蓝—深群青上下半球底涂（下半球自然过渡到星夜雾色 #10203d 与深海色）
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+  skyGrad.addColorStop(0.0, '#040a1a');
+  skyGrad.addColorStop(0.18, '#081533');
+  skyGrad.addColorStop(0.38, '#10244e');
+  skyGrad.addColorStop(0.50, '#162f5a');
+  skyGrad.addColorStop(0.62, '#10203d');
+  skyGrad.addColorStop(1.0, '#07111d');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // 2. 第一层：大笔刷深群青底涂，铺满整个上半球并延伸过地平线，消除数码渐变感
+  const underCount = width >= 1800 ? 1150 : 760;
+  for (let i = 0; i < underCount; i++) {
+    const sx = rand() * width;
+    const sy = (0.02 + rand() * 0.51) * height;
+    const stroke = traceDomeStroke(sx, sy, 4, u * (0.017 + rand() * 0.015), layout);
+    const col = STARRY_PALETTE.deepStrokes[Math.floor(rand() * STARRY_PALETTE.deepStrokes.length)];
+    drawWrappedStroke(
+      ctx,
+      stroke.pts,
+      Math.max(2.6, u * (0.012 + rand() * 0.010)),
+      col,
+      null,
+      0.56 + rand() * 0.28,
+      null,
+      width
+    );
+  }
+
+  // 3. 第二层：中层群青与普鲁士蓝主星云波浪笔触
+  const midCount = width >= 1800 ? 1750 : 1120;
+  for (let i = 0; i < midCount; i++) {
+    let sx, sy;
+    if (rand() < 0.34) {
+      const vt = layout.vortices[Math.floor(rand() * layout.vortices.length)];
+      const ang = rand() * Math.PI * 2;
+      const dist = 0.015 + Math.pow(rand(), 0.72) * 0.14;
+      sx = (((vt.u + Math.cos(ang) * dist * 0.5) % 1) + 1) % 1 * width;
+      sy = (vt.v + Math.sin(ang) * dist) * height;
+    } else {
+      sx = rand() * width;
+      sy = (0.05 + rand() * 0.45) * height;
+    }
+    if (sy < height * 0.03 || sy > horizon * 1.03) continue;
+
+    const stroke = traceDomeStroke(sx, sy, 4, u * (0.012 + rand() * 0.012), layout);
+    const nearZenith = sy < height * 0.14;
+
+    let col, hi;
+    if (!nearZenith && stroke.swirl > 0.36 && rand() < 0.36) {
+      col = STARRY_PALETTE.crestStrokes[Math.floor(rand() * 3)];
+      hi = STARRY_PALETTE.crestStrokes[Math.min(4, Math.floor(rand() * 3) + 2)];
+    } else if (!nearZenith && stroke.energy > 0.62 && rand() < 0.15) {
+      col = '#7a6c4e';
+      hi = '#b69554';
+    } else {
+      col = STARRY_PALETTE.midStrokes[Math.floor(rand() * STARRY_PALETTE.midStrokes.length)];
+      hi = nearZenith ? null : STARRY_PALETTE.crestStrokes[Math.floor(rand() * 2)];
+    }
+
+    drawWrappedStroke(
+      ctx,
+      stroke.pts,
+      Math.max(1.8, u * (0.0056 + rand() * 0.0062)),
+      col,
+      hi,
+      (nearZenith ? 0.34 : 0.48) + rand() * 0.28,
+      nearZenith ? null : '#061026',
+      width
+    );
+  }
+
+  // 4. 第三层：五组 360° 涡旋螺旋精雕，确保抬头与转身四面八方都能看到极具辨识度的梵高旋涡
+  for (let vi = 0; vi < layout.vortices.length; vi++) {
+    const vt = layout.vortices[vi];
+    const cx = vt.u * width;
+    const cy = vt.v * height;
+    const maxR = vt.r * height * (vi < 2 ? 1.52 : 1.32);
+    const sign = vt.strength >= 0 ? 1 : -1;
+    const rings = vi < 2 ? 7 : 5;
+
+    for (let ring = 0; ring < rings; ring++) {
+      const t = (ring + 0.6) / rings;
+      const rBase = maxR * (0.14 + t * 0.86);
+      const count = Math.round(10 + ring * 6);
+      const stepAng = (Math.PI * 2) / count;
+
+      for (let k = 0; k < count; k++) {
+        const a0 = k * stepAng + ring * 0.36 * sign + (rand() - 0.5) * 0.22;
+        const arcSpan = stepAng * (0.62 + rand() * 0.34) * sign;
+        // 球面纬度余弦补偿：在等距柱状图上按 1/cos(lat) 预拉伸水平坐标，贴到天球后呈正圆涡旋无挤压。
+        const lat = (0.5 - vt.v) * Math.PI;
+        const xStretch = 1 / Math.max(0.45, Math.cos(lat));
+        const pts = [];
+        for (let s = 0; s <= 3; s++) {
+          const frac = s / 3;
+          const ang = a0 + arcSpan * frac;
+          const rad = rBase * (1 - frac * 0.065) * (0.94 + rand() * 0.10);
+          pts.push([cx + Math.cos(ang) * rad * xStretch, cy + Math.sin(ang) * rad]);
+        }
+
+        let col, hi;
+        if (ring >= 2 && ring <= 4 && rand() < 0.26) {
+          col = rand() > 0.45 ? '#547aa3' : '#738ca2';
+          hi = rand() > 0.58 ? '#b89b60' : '#8da3b5';
+        } else if (ring < 2) {
+          col = rand() > 0.5 ? '#264c85' : '#3a6294';
+          hi = '#6d8aa6';
+        } else {
+          col = STARRY_PALETTE.midStrokes[Math.floor(rand() * STARRY_PALETTE.midStrokes.length)];
+          hi = STARRY_PALETTE.crestStrokes[Math.floor(rand() * 2)];
+        }
+
+        const w = Math.max(1.8, u * (0.0052 + (1 - t * 0.35) * 0.0052) * (0.82 + rand() * 0.36));
+        const a = (0.36 + (1 - t * 0.25) * 0.28) * (0.78 + rand() * 0.32);
+        drawWrappedStroke(ctx, pts, w, col, hi, a, '#061026', width);
+      }
+    }
+  }
+
+  // 5. 第四层：细碎高光脊丝，衔接星云主浪与涡旋
+  const fineCount = width >= 1800 ? 520 : 340;
+  for (let i = 0; i < fineCount; i++) {
+    const sx = rand() * width;
+    const sy = (0.12 + rand() * 0.36) * height;
+    const stroke = traceDomeStroke(sx, sy, 4, u * (0.010 + rand() * 0.010), layout);
+    if (stroke.energy < 0.32) continue;
+    const warmTint = stroke.swirl > 0.48 && rand() < 0.22;
+    const col = warmTint
+      ? (rand() > 0.4 ? '#9e8452' : '#c09f5c')
+      : STARRY_PALETTE.crestStrokes[Math.floor(rand() * 3)];
+    drawWrappedStroke(
+      ctx,
+      stroke.pts,
+      Math.max(1.2, u * (0.0028 + rand() * 0.0032)),
+      col,
+      null,
+      warmTint ? 0.28 + rand() * 0.20 : 0.24 + rand() * 0.20,
+      null,
+      width
+    );
+  }
+
+  // 6. 360° 密集笔触暖琥珀星群与克制小弯月（按 1/cos(lat) 水平预拉伸抵消球面高仰角压缩，并自动跨接缝补绘）
+  const drawDomeItem = (cx, cy, fn) => {
+    const lat = (0.5 - cy / height) * Math.PI;
+    const xStretch = 1 / Math.max(0.45, Math.cos(lat));
+    const drawAt = ox => {
+      ctx.save();
+      ctx.translate(cx + ox, cy);
+      ctx.scale(xStretch, 1);
+      ctx.translate(-cx, -cy);
+      fn();
+      ctx.restore();
+    };
+    drawAt(0);
+    const margin = u * 0.16 * xStretch;
+    if (cx < margin) drawAt(width);
+    else if (cx > width - margin) drawAt(-width);
+  };
+
+  for (const star of layout.stars) {
+    drawDomeItem(star.x, star.y, () => drawPaintedStar(ctx, star, rand, u));
+  }
+  drawDomeItem(layout.moon.px, layout.moon.py, () => drawPaintedMoon(ctx, layout, rand));
+
+  // 7. 地平线附近横向油画暮雾笔触，使油画夜穹与三维云海、远山雾效融为一体
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 240; i++) {
+    const x = rand() * width;
+    const y = horizon * (0.92 + rand() * 0.14);
+    const len = u * (0.025 + rand() * 0.055);
+    const pts = [
+      [x - len * 0.5, y],
+      [x, y + (rand() - 0.5) * u * 0.006],
+      [x + len * 0.5, y],
+    ];
+    drawWrappedStroke(
+      ctx,
+      pts,
+      Math.max(2, u * (0.006 + rand() * 0.008)),
+      rand() > 0.5 ? '#122647' : '#18335c',
+      null,
+      0.34 + rand() * 0.22,
+      null,
+      width
+    );
+  }
+
+  // 8. 叠加极轻的有机画布肌理
+  const grain = getCanvasGrain();
+  if (grain) {
+    const pattern = ctx.createPattern(grain, 'repeat');
+    if (pattern) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, width, height);
+    }
+  }
+
+  ctx.globalAlpha = 1;
+  return canvas;
+}
