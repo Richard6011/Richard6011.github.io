@@ -36,9 +36,11 @@ export function walkingControls(camera,canvas,events){
   function visit(id){
     const site=stations.find(s=>s.id===id)??hub;
     // clear 会清空玩家的跳跃缓冲，第一次加载时也要先创建玩家。
-    player=spawn(site);
+    // 仅在进场和主动回到广场时选取构图，横竖屏切换不传送玩家。
+    player=spawn(site,matchMedia('(orientation:portrait)').matches);
     yaw=targetYaw=player.yaw;
-    pitch=targetPitch=site===hub ? .075 : site===gallery ? .145 : site===ferris ? .16 : -.02;
+    // 广场抬头约 9.5°，让天空有留白，并保留画面下方的前进路线。
+    pitch=targetPitch=site===hub ? .166 : site===gallery ? .145 : site===ferris ? .16 : -.02;
     clear();
     applyCamera();
   }

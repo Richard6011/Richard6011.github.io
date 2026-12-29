@@ -2,124 +2,30 @@ import * as T from 'three';
 import { Shapes,random } from './shapes.js';
 import { bakeStarryDome } from '../cover/starry.js';
 import { isCoarsePointer } from './resolution.js';
+import { skyMaterial } from './sky-material.js';
 
-// 1×1 占位纹理：白天/落日时段无需烘焙油画贴图，首次切到星夜时才懒生成 360° 油画天穹。
-function emptyTexture() {
-  const tex = new T.DataTexture(new Uint8Array([8, 18, 42, 255]), 1, 1);
-  tex.needsUpdate = true;
-  return tex;
-}
-
-// 天幕采用世界方向采样，步行时不会有平面背景跟着平移的感觉。
-// 星夜模式采样预烘焙的 360° 无缝梵高油画贴图，并叠加极缓慢的呼吸流转与暖星光微颤；
-// 晴空与落日保留原有四频段程序化云层，兼顾性能与离线浏览。
-export function horizon(scene,updates) {
-  let starryTex = null;
-  const dome=new T.Mesh(new T.SphereGeometry(200,40,24),new T.ShaderMaterial({
-    uniforms:{time:{value:0},period:{value:0},topColor:{value:new T.Color()},edge:{value:new T.Color()},
-      cloudTop:{value:new T.Color()},cloudBase:{value:new T.Color()},cloudShade:{value:new T.Color()},
-      nightFog:{value:new T.Color('#10203d').convertLinearToSRGB()},starryMap:{value:emptyTexture()},
-      haloGain:{value:1},cloudAlpha:{value:1},warmBand:{value:0},shadeMix:{value:0}},side:T.BackSide,depthWrite:false,
-    vertexShader:`varying vec3 dir;
-      void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`varying vec3 dir;uniform float time,period,haloGain,cloudAlpha,warmBand,shadeMix;
-      uniform vec3 topColor,edge,cloudTop,cloudBase,cloudShade,nightFog;
-      uniform sampler2D starryMap;
-      float hash(vec2 p){
-        vec3 p3=fract(vec3(p.xyx)*.1031);
-        p3+=dot(p3,p3.yzx+33.33);
-        return fract((p3.x+p3.y)*p3.z);
-      }
-      float noise(vec2 p){
-        vec2 a=floor(p),v=fract(p);v=v*v*(3.-2.*v);
-        return mix(mix(hash(a),hash(a+vec2(1,0)),v.x),mix(hash(a+vec2(0,1)),hash(a+vec2(1)),v.x),v.y);
-      }
-      void main(){
-        vec3 d=normalize(dir);
-        float h=clamp(d.y,0.,1.);
-        if(period>1.5){
-          // 星轨广场星夜：采样 360° 无缝梵高油画天穹，在三维方向空间施加极缓微呼吸，避免经度接缝跳变。
-          float lon=atan(d.x,-d.z);
-          float lat=asin(clamp(d.y,-1.,1.));
-          float driftU=time*.0014+sin(d.y*7.2+d.x*3.4+time*.22)*.0016;
-          float driftV=cos(d.z*4.6-d.x*4.0+time*.18)*.0014;
-          vec2 domeUv=vec2(fract(lon/6.2831853+.5+driftU),clamp(.5+lat/3.14159265+driftV,.002,.998));
-          vec3 paint=texture2D(starryMap,domeUv).rgb;
-          // 仅对暖黄/琥珀笔触施加克制呼吸起伏，深群青夜空笔触保持沉稳护眼。
-          float warmth=clamp((paint.r-paint.b)*2.1,0.,1.);
-          float breath=.90+.14*sin(time*.78+d.x*7.2+d.z*5.4+d.y*8.6);
-          paint*=mix(1.,breath,warmth);
-          // 贴近地平线与下方自然融进夜雾色，与远处浮岛及云海星湖无缝衔接。
-          float fogBlend=1.-smoothstep(-.04,.11,d.y);
-          vec3 col=mix(paint,nightFog,fogBlend*.9);
-          gl_FragColor=vec4(col,1.);
-          return;
-        }
-        vec3 sky=mix(edge,topColor,smoothstep(.01,.54,h));
-        // 地平线一条很薄的暖色气带，模仿海报里“蓝天—暖雾—海面”的层次，而不是用高亮白提亮。
-        sky+=vec3(1.,.78,.6)*warmBand*exp(-h*16.);
-        vec2 uv=d.xz/(abs(d.y)+.15)*1.28+vec2(time*.009,0.);
-        float f=.55*noise(uv)+.26*noise(uv*2.13)+.13*noise(uv*4.7)+.06*noise(uv*9.8);
-        float wisp=noise(uv*1.9-vec2(time*.013,.6))*.65+noise(uv*4.2+vec2(1.4,time*.008))*.35;
-        float clouds=max(smoothstep(.535,.685,f),smoothstep(.66,.82,wisp)*.42);
-        vec3 sun=normalize(vec3(.16,period<.5?.33:.175,-1.));
-        float radius=distance(d,sun);
-        // 沿太阳方向再采样一次云密度：朝太阳一侧密度下降说明是迎光面，反之是背光面。
-        // 只多三次噪声采样就能得到手绘式的亮面/暗面分区，避免云层一片纯白。
-        vec2 sv=uv+normalize(sun.xz)*.32;
-        float f2=.55*noise(sv)+.26*noise(sv*2.13)+.13*noise(sv*4.7)+.06*f;
-        float lit=clamp(.5+(f-f2)*3.4,0.,1.);
-        vec3 cloud=mix(cloudBase,cloudTop,smoothstep(0.,.54,h));
-        cloud=mix(cloud,cloudShade,shadeMix*(1.-lit));
-        if(d.y<.01)cloud=mix(cloudBase,cloudTop,f);
-        // 太阳附近云层增加微弱前向散射暖金边
-        cloud+=vec3(1.,.86,.62)*exp(-radius*3.8)*.26;
-        sky=mix(sky,cloud,max(clouds*cloudAlpha,1.-smoothstep(-.2,.06,d.y)));
-        vec3 halo=vec3(1.,.64,.26);
-        float glare=.32*exp(-radius*4.8)+.36*exp(-radius*15.)+.14*exp(-radius*2.3);
-        sky+=halo*glare*haloGain*(1.-.5*clouds);
-        float disk=1.-smoothstep(.058,.062,radius);
-        sky=mix(sky,vec3(1.,.99,.85),disk);
-        gl_FragColor=vec4(sky,1.);
-      }`
-  }));
-  scene.add(dome);dome.renderOrder=-3;
-  updates.push((t,dt,camera)=>{dome.position.copy(camera.position);dome.material.uniforms.time.value=t});
-  return (i,p)=>{
-    // 本着色器直接输出显示颜色，调色板按 sRGB 读取，和首页画布保持一致。
-    const u=dome.material.uniforms;
-    u.period.value=i;
-    if(i===2&&!starryTex){
-      // 桌面端 2048×1024 保持笔触锐利，移动端 1024×512 节省显存与首次烘焙耗时；
-      // 关闭 mipmap 并用 LinearFilter，彻底杜绝 atan 经度跳变处的 1 像素接缝线。
-      const coarse=isCoarsePointer();
-      const canvas=bakeStarryDome(coarse?1024:2048,coarse?512:1024);
-      starryTex=new T.CanvasTexture(canvas);
-      starryTex.colorSpace=T.NoColorSpace;
-      starryTex.wrapS=T.RepeatWrapping;
-      starryTex.wrapT=T.ClampToEdgeWrapping;
-      starryTex.generateMipmaps=false;
-      starryTex.minFilter=T.LinearFilter;
-      starryTex.magFilter=T.LinearFilter;
-      starryTex.needsUpdate=true;
-      u.starryMap.value.dispose();
-      u.starryMap.value=starryTex;
+export function horizon(scene,updates,paintDome=width=>bakeStarryDome(width,width/2)){
+  const coarse=isCoarsePointer(),material=skyMaterial(coarse?2048:4096);
+  const dome=new T.Mesh(new T.SphereGeometry(1,32,16),material);
+  // 顶点着色器忽略相机平移，因此不能按原点的小球做视锥剔除。建筑先写入深度以减少天空着色。
+  dome.frustumCulled=false;dome.renderOrder=3;scene.add(dome);
+  const u=material.uniforms;
+  let requested=false;
+  updates.push(t=>{u.time.value=t});
+  return weights=>{
+    u.periods.value.fromArray(weights);
+    if(weights[2]>0&&!requested){
+      requested=true;
+      // 星点、月牙和云层独立渲染。异步油画就绪后只替换底纹，不回写时段，避免连续切换时跳回夜晚。
+      Promise.resolve().then(()=>paintDome(coarse?1024:2048)).then(canvas=>{
+        const texture=new T.CanvasTexture(canvas);
+        texture.wrapS=T.RepeatWrapping;
+        texture.generateMipmaps=false;
+        texture.minFilter=T.LinearFilter;
+        u.paint.value.dispose();
+        u.paint.value=texture;
+      }).catch(error=>console.warn('夜空油画底纹不可用',error));
     }
-    u.nightFog.value.set(p.fog).convertLinearToSRGB();
-    // 晴空时段单独用广场调色：首页画布的浅青地平线在三维全景里占比太大，会显得刺眼。
-    // 用更沉的天蓝、米白而非纯白的云顶和蓝紫云影，走吉卜力式的冷暖对比。
-    const day=i===0;
-    const colors={
-      edge:day?'#86c9e4':p.sky[2],topColor:day?'#2b88d2':p.sky[0],
-      cloudTop:day?'#fbf4e6':p.cloud[0],cloudBase:day?'#c4dcef':p.cloud[i?2:1],
-      cloudShade:day?'#8fa9cc':i===1?'#9c6a8e':'#102145'
-    };
-    for(const [key,hex] of Object.entries(colors))u[key].value.set(hex).convertLinearToSRGB();
-    u.haloGain.value=[.42,1,.38][i];
-    u.cloudAlpha.value=[.86,1,.46][i];
-    u.warmBand.value=[.07,0,0][i];
-    // 落日、星夜保持原有云色，只给晴天加云影层次。
-    u.shadeMix.value=[.62,0,0][i];
   };
 }
 
@@ -186,10 +92,10 @@ export function highlands(scene,updates) {
     }
   }
   s.finish();
-  // 四只不同配色的热气球，吊篮上方增加暖色燃烧器火光，夜晚漂浮时更具故事感。
+  // 北侧两只气球移到外沿，留出轨道仪和摩天轮的轮廓，避免气球在初始视角中穿过轮毂。
   const balloonSpecs=[
-    [-15,12,-27,0xe25c35,0xffdea0],
-    [26,19,-44,0x278e91,0xffe8a8],
+    [-24,16,-27,0xe25c35,0xffdea0],
+    [38,23,-44,0x5168b2,0xffe8a8],
     [-37,16,33,0xe59b32,0xfff2cc],
     [15,18,52,0x3d66a8,0xffc974],
   ];

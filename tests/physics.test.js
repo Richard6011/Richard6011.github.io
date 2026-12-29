@@ -94,3 +94,16 @@ test('高刷下沿广场圆弧外沿与 60° 斜桥护栏贴边滑行速度平�
     assert.equal(floorAt(p.x,p.z),0);
   }
 });
+
+test('竖屏起点在花坛外，摇杆持续前推可沿喷泉侧面进入北桥并抵达 AIC',()=>{
+  for(const hz of [15,30,60,144]){
+    const p=spawn(hub,true);
+    assert.equal(floorAt(p.x,p.z),0);
+    const ticks=Math.ceil(57*hz/motion.touch);
+    for(let i=0;i<ticks;i++){
+      advance(p,1/hz,-Math.sin(p.yaw),-Math.cos(p.yaw),motion.touch,false);
+      assert.ok(p.ground&&p.y===0);
+    }
+    assert.ok(Math.hypot(p.x-locations[0].x,p.z-locations[0].z)<6);
+  }
+});

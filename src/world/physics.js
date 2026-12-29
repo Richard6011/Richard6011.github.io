@@ -53,12 +53,18 @@ export function floorAt(x,z) {
   return Infinity;
 }
 
-export function spawn(site=hub){
-  // 起点略偏西，正前方可直达 AIC。避开正中的轨道仪，第一次按 W 就能走完整座桥。
-  const d=site===hub?10.2:site===gallery?9:site===ferris?ferrisLayout.spawnDist:6.55;
-  const x=site===hub?-5.3:site.x-Math.sin(site.angle)*d,z=site.z+Math.cos(site.angle)*d;
-  const goal=site===hub?locations[0]:site;
-  return {x,z,yaw:Math.atan2(x-goal.x,z-goal.z),y:0,vy:0,ground:true,buffer:0,grace:0,stride:0};
+export function spawn(site=hub,portrait=false){
+  const d=site===gallery?9:site===ferris?ferrisLayout.spawnDist:6.55;
+  let x=site.x-Math.sin(site.angle)*d,z=site.z+Math.cos(site.angle)*d;
+  let yaw=Math.atan2(x-site.x,z-site.z);
+  if(site===hub){
+    // 横屏让喷泉和摩天轮分居北桥两侧。竖屏退至花坛内侧，略朝池心偏转，
+    // 留出轨道仪轮廓；沿池沿滑行后仍能直达北桥，不需要手动修正摇杆。
+    x=portrait?3.6:4.5;
+    z=portrait?14.2:10.5;
+    yaw=portrait?.105:Math.atan2(x-locations[0].x,z-locations[0].z);
+  }
+  return {x,z,yaw,y:0,vy:0,ground:true,buffer:0,grace:0,stride:0};
 }
 export function queueJump(p){p.buffer=motion.buffer}
 

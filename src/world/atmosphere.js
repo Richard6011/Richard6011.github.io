@@ -504,36 +504,31 @@ export function createAtmosphere(scene, updates, texture, lamps, renderer) {
   const fireflies = createFireflies(scene, updates, texture);
   const fountainMist = createFountainMist(scene, updates, texture);
 
-  return period => {
+  return (weights,mix,tint) => {
+    // 环境反射沿用占比最高的时段，缓存每张 PMREM，避免在渐变时反复烘焙。
+    const period=weights.indexOf(Math.max(...weights));
     if (!envCache[period]) envCache[period] = buildEnvTexture(renderer, period);
     scene.environment = envCache[period];
-    scene.environmentIntensity = [.44, .48, .36][period];
+    scene.environmentIntensity = mix(.44,.38,.23);
+    pools.material.opacity = mix(0,.26,.52);
+    pools.visible = pools.material.opacity>0;
 
-    // 地面路灯光池在落日渐亮、星夜最暖
-    pools.visible = period > 0;
-    pools.material.opacity = period === 1 ? .26 : .52;
+    tint(cloudSea.mat.color,0xffffff,0xffd2b8,0x45669a);
+    cloudSea.mat.opacity = mix(.42,.38,.24);
+    tint(cloudSea.lakeUniforms.deepCol.value,0x145d82,0x2c3761,0x071329);
+    tint(cloudSea.lakeUniforms.shallowCol.value,0x2ea0b8,0x7b5d7a,0x132c52);
+    tint(cloudSea.lakeUniforms.glintCol.value,0xfff6d2,0xffcf88,0xe4be73);
 
-    // 柔边云雾海与下方波光星湖配色
-    cloudSea.mat.color.set([0xffffff, 0xffd2b8, 0x45669a][period]);
-    cloudSea.mat.opacity = [.42, .38, .24][period];
-    cloudSea.lakeUniforms.deepCol.value.set([0x145d82, 0x2c3761, 0x071329][period]);
-    cloudSea.lakeUniforms.shallowCol.value.set([0x2ea0b8, 0x7b5d7a, 0x132c52][period]);
-    cloudSea.lakeUniforms.glintCol.value.set([0xfff6d2, 0xffcf88, 0xe4be73][period]);
+    birds.visible = period<2;
+    lanterns.bodyMat.opacity = mix(0,.66,.96);
+    lanterns.glowMat.opacity = mix(0,.46,.82);
+    lanterns.group.visible = lanterns.bodyMat.opacity>0;
+    fireflies.visible = period>0;
+    shootingStars.visible = period===2;
 
-    // 白天/落日飞鸟，落日/星夜天灯与萤火，星夜流星
-    birds.visible = period < 2;
-    lanterns.group.visible = period > 0;
-    lanterns.bodyMat.opacity = period === 1 ? .66 : .96;
-    lanterns.glowMat.opacity = period === 1 ? .46 : .82;
-    fireflies.visible = period > 0;
-    shootingStars.visible = period === 2;
-
-    // 列车柔边车头光锥随天色增强
-    trainFx.group.visible = period > 0;
-    trainFx.coneMat.uniforms.opacity.value = period === 1 ? .18 : .34;
-
-    // 喷泉水雾与池面泛光
-    fountainMist.mat.opacity = [.22, .30, .42][period];
-    fountainMist.basinGlow.material.opacity = [.12, .22, .38][period];
+    trainFx.group.visible = period>0;
+    trainFx.coneMat.uniforms.opacity.value = mix(0,.18,.34);
+    fountainMist.mat.opacity = mix(.22,.30,.42);
+    fountainMist.basinGlow.material.opacity = mix(.12,.22,.38);
   };
 }

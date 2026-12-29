@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {panoramas} from '../cover/sky.js';
+import {createPeriodBlend} from './period-blend.js';
 import {random} from './shapes.js';
 import {createAtmosphere} from './atmosphere.js';
 
@@ -54,28 +54,26 @@ export function plazaLighting(scene,updates,texture,lamps,sky,ambient,sun,rim,re
   scene.add(halos);
   const fireworksGroup=fireworks(scene,updates,texture);
   const setAtmosphere=createAtmosphere(scene,updates,texture,lamps,renderer);
-  let previous=-1;
-  return i=>{
-    if(i===previous)return;
-    previous=i;
-    const p=panoramas[i];
-    sky(i,p);
-    setAtmosphere(i);
-    // 晴天雾色比首页调色略深一档，远景楼群和云海不再被浅青白雾整体洗白。
-    const fog=i===0?0xa3cde6:p.fog;
-    scene.background.set(fog);
-    scene.fog.color.set(fog);
-    // 夜间适度收低泛光环境强度，把明暗对比交给路灯光池、霓虹与月光轮廓，同时避免路牌发黑。
-    ambient.color.set(0xffffff).lerp(new T.Color(p.fill),[.36,.32,.40][i]);
-    ambient.groundColor.set([0xc7deed,0xf0c9c0,0x5571a6][i]);
-    // 晴天略压低环境光：云海是大面积白色，环境光偏高时会变成没有明暗的纯白色块。
-    ambient.intensity=[1.42,1.98,1.76][i];
-    sun.color.set(p.sun);sun.intensity=[2.35,2.32,1.78][i];
-    sun.position.set(16,[81,39,64][i],-81);
-    sun.shadow.intensity=[.82,.74,.62][i];
-    rim.color.set([0xfff2e3,0xffdfbe,0xdcc594][i]);rim.intensity=[.58,.86,1.04][i];
-    halos.visible=i>0;halos.material.opacity=i===1?.64:1;
-    fireworksGroup.visible=i===2;
-    renderer.shadowMap.needsUpdate=true;
-  };
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  // 阴影图只烘焙一次，取正午和傍晚之间的入射角，避免过渡期间每帧重绘整座广场的阴影。
+  sun.position.set(9,52,-81);
+  const blend=createPeriodBlend((weights,mix,tint)=>{
+    sky(weights);
+    setAtmosphere(weights,mix,tint);
+    tint(scene.fog.color,0xa7ccf5,0xef947a,0x111c38);
+    scene.background.copy(scene.fog.color);
+    tint(ambient.color,0xe0edff,0xffcdca,0xa6bcff);
+    tint(ambient.groundColor,0xc7deed,0xd79fa4,0x4c568c);
+    ambient.intensity=mix(1.48,1.32,1.12);
+    tint(sun.color,0xfff1d9,0xffb064,0xacbcff);
+    sun.intensity=mix(2.46,2.2,1.09);
+    sun.shadow.intensity=mix(.82,.74,.56);
+    tint(rim.color,0xfff2e3,0xffcfaa,0xffd59c);
+    rim.intensity=mix(.58,.72,.84);
+    halos.material.opacity=mix(0,.52,.92);
+    halos.visible=halos.material.opacity>0;
+    fireworksGroup.visible=weights[2]>.7;
+  });
+  updates.push((t,dt)=>blend.advance(dt));
+  return i=>blend.select(i,reduce.matches);
 }
