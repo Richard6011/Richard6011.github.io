@@ -25,7 +25,6 @@ export function aerialLook(canvas, options = {}) {
     mousePitch: .002,
     touchYaw: .0036,
     touchPitch: .0032,
-    smooth: .06,
     ...options,
   });
 }
@@ -279,7 +278,7 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky, get
         const goalX = (forward.x * moveF + right.x * moveR) * speed;
         const goalZ = (forward.z * moveF + right.z * moveR) * speed;
         const goalY = moveU * 15;
-        const damp = 1 - Math.exp(-dt * 7.5);
+        const damp = 1 - Math.exp(-dt * 13);
         vel.x += (goalX - vel.x) * damp;
         vel.y += (goalY - vel.y) * damp;
         vel.z += (goalZ - vel.z) * damp;
@@ -289,7 +288,8 @@ export function createAerial(camera, canvas, renderer, { onExit, onCycleSky, get
       camera.position.copy(pos);
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
       const modeName = manual ? '自由航拍' : AERIAL_PRESETS[presetIndex].name;
-      telemetry.textContent = `${headingDegrees(yaw)}° / ${pos.y.toFixed(1)} m · ${modeName}`;
+      const info = `${headingDegrees(yaw)}° / ${pos.y.toFixed(1)} m · ${modeName}`;
+      if(telemetry.textContent!==info)telemetry.textContent=info;
     },
     afterRender() {
       if (pendingSnap) {

@@ -1,5 +1,13 @@
 import { computePixelRatio } from '../world/resolution.js';
 
+// 后台线程没有 DOM，只有不支持离屏绘图的浏览器才走主线程画布。
+function surface(w,h){
+  if(typeof document==='undefined')return new OffscreenCanvas(w,h);
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  return canvas;
+}
+
 // 梵高《星空》启发的深群青、午夜蓝与克制暖黄/琥珀色调色板。
 // 整体压低饱和度与明度，避免廉价荧光渐变或刺眼霓虹色，同时保留油画颜料间的冷暖层次。
 export const STARRY_PALETTE = {
@@ -456,9 +464,7 @@ function drawPaintedMoon(ctx, layout, rand) {
   const offY = -radius * 0.08;
   const size = Math.ceil(radius * 2.8);
   const half = size * 0.5;
-  const moonTile = document.createElement('canvas');
-  moonTile.width = size;
-  moonTile.height = size;
+  const moonTile = surface(size,size);
   const mc = moonTile.getContext('2d');
 
   // 克制的暖琥珀奶油金厚涂底色
@@ -584,10 +590,8 @@ function drawHillsAndSea(ctx, layout, rand) {
 // 生成 96×96 有机细微油画布肌理（无规则网格线，避免出现廉价棋盘格像素纹）。
 let grainPatternCanvas = null;
 function getCanvasGrain() {
-  if (grainPatternCanvas || typeof document === 'undefined') return grainPatternCanvas;
-  const tile = document.createElement('canvas');
-  tile.width = 96;
-  tile.height = 96;
+  if (grainPatternCanvas) return grainPatternCanvas;
+  const tile = surface(96,96);
   const g = tile.getContext('2d');
   const rng = createRng(7331);
   for (let i = 0; i < 650; i++) {
@@ -606,9 +610,7 @@ function getCanvasGrain() {
 export function bakeStarryScene(width, height) {
   const layout = createStarryLayout(width, height);
   const rand = createRng(1889);
-  const baseCanvas = document.createElement('canvas');
-  baseCanvas.width = width;
-  baseCanvas.height = height;
+  const baseCanvas = surface(width,height);
   const ctx = baseCanvas.getContext('2d');
   const { horizon, unit: u, portrait } = layout;
 
@@ -704,6 +706,16 @@ export function bakeStarryScene(width, height) {
     );
   }
 
+  // 独立随机序列确保点缀星尘不会改变后续油画笔触。细星只烘焙一次，避免逐帧闪烁。
+  const dust=createRng(512);
+  for(let i=0;i<(portrait?95:270);i++){
+    const x=dust()*width,y=dust()*horizon;
+    const r=Math.max(.55,u*.0019)*(.32+dust()**3);
+    ctx.globalAlpha=(.3+dust()*.55)*(!portrait&&x<.35*width?.52:1);
+    ctx.fillStyle=i%3?'#c0d7ff':'#ffe4a2';
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
   // 6. 密集笔触星晕与雕塑感暖金弯月
   for (const star of layout.stars) {
     drawPaintedStar(ctx, star, rand, u);
@@ -776,11 +788,11 @@ export function bakeStarryScene(width, height) {
   };
 }
 
-// 渲染单帧“油画呼吸”叠层：底图单次拷贝 + 极慢流动短笔触 + 克制暖琥珀星光呼吸。
+// 底图留在独立画布，只刷新透明的星光与笔触，避免每帧拷贝整幅油画。
 export function renderStarryFrame(ctx, baked, timeSec) {
-  const { baseCanvas, layout, flowStrokes } = baked;
+  const { layout, flowStrokes } = baked;
   ctx.globalAlpha = 1;
-  ctx.drawImage(baseCanvas, 0, 0);
+  ctx.clearRect(0, 0, layout.width, layout.height);
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -835,6 +847,16 @@ export function renderStarryFrame(ctx, baked, timeSec) {
     ctx.beginPath();
     ctx.arc(star.x, star.y, star.radius * 1.5, 0, Math.PI * 2);
     ctx.fill();
+    // 只点亮少数主星，十字星芒由两条细椭圆绘制，沿用星晕呼吸节奏。
+    if(star.glow>.6){
+      ctx.globalAlpha=.38+breath*.45;
+      ctx.fillStyle='#fff0be';
+      const length=star.radius*(.44+.42*breath);
+      ctx.beginPath();
+      ctx.ellipse(star.x,star.y,length,length*.08,0,0,Math.PI*2);
+      ctx.ellipse(star.x,star.y,length*.08,length*1.45,0,0,Math.PI*2);
+      ctx.fill();
+    }
   }
 
   const moonBreath = 0.5 + 0.5 * Math.sin(timeSec * 0.34 + 1.1);
@@ -1042,9 +1064,7 @@ function traceDomeStroke(startX, startY, steps, stepLen, layout) {
 export function bakeStarryDome(width = 2048, height = 1024) {
   const layout = createStarryDomeLayout(width, height);
   const rand = createRng(188906);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = surface(width,height);
   const ctx = canvas.getContext('2d');
   const { horizon, unit: u } = layout;
 

@@ -14,7 +14,8 @@ export function createFreeLook(canvas,{
   touchPitch=.0043,
   edgeZone=32,
   edgeSpeed=1.65,
-  smooth=.065,
+  // 航拍和摩天轮共用 30 ms 平滑，保留细小手抖的缓冲，减少转向拖尾。
+  smooth=.03,
   getGain=()=>1,
   onTurn
 }={}){

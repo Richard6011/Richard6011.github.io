@@ -1,10 +1,9 @@
 import * as T from 'three';
 import { Shapes,random } from './shapes.js';
-import { bakeStarryDome } from '../cover/starry.js';
 import { isCoarsePointer } from './resolution.js';
 import { skyMaterial } from './sky-material.js';
 
-export function horizon(scene,updates,paintDome=width=>bakeStarryDome(width,width/2)){
+export function horizon(scene,updates,paintDome){
   const coarse=isCoarsePointer(),material=skyMaterial(coarse?2048:4096);
   const dome=new T.Mesh(new T.SphereGeometry(1,32,16),material);
   // 顶点着色器忽略相机平移，因此不能按原点的小球做视锥剔除。建筑先写入深度以减少天空着色。

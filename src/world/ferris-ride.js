@@ -18,7 +18,6 @@ export function ferrisLook(canvas,options={}){
     mousePitch:.0022,
     touchYaw:.0052,
     touchPitch:.0043,
-    smooth:.065,
     ...options
   });
 }

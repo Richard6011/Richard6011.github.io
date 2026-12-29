@@ -44,7 +44,7 @@ export function rideLook(canvas){
     },
     update(dt){
       // 指数平滑按秒计算，60 和 144 Hz 的跟随响应一致。只平滑视线，车厢转弯不会拖影。
-      const k=1-Math.exp(-dt/.075);
+      const k=1-Math.exp(-dt/.032);
       view.pan+=(pan-view.pan)*k;
       view.tilt+=(tilt-view.tilt)*k;
       return view;

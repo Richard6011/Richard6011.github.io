@@ -41,16 +41,27 @@ export function computePixelRatio(width, height, options = {}) {
   return Math.max(0.5, Math.min(dpr, maxDpr, pixelCap) * scale);
 }
 
+// 三种场景共用渲染器。单独调用 setPixelRatio 和 setSize 会连续重分配两次缓冲区，
+// 所以只在尺寸或倍率真的变化时一次更新，切镜头只需刷新相机投影。
+export function resizeBuffer(renderer,w,h,scale=1){
+  const ratio=computePixelRatio(w,h,{scale});
+  const canvas=renderer.domElement;
+  if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)){
+    renderer.setDrawingBufferSize(w,h,ratio);
+  }
+}
+
 // 自适应渲染倍率控制器：桌面端极保守（最低 0.85），移动端允许适度下探到 0.72 以优先守住流畅帧率。
 export function createResolutionScaler(options = {}) {
   const coarse = options.coarse ?? isCoarsePointer();
-  const warmupSeconds = options.warmupSeconds ?? (coarse ? 2.0 : 2.5);
+  // 热身后连测两个窗口才降档，约 3.4 秒内响应持续掉帧。升档门槛留足余量，避免反复重分配。
+  const warmupSeconds = options.warmupSeconds ?? 1;
   const windowSeconds = options.windowSeconds ?? 1.2;
   const maxSampleDt = options.maxSampleDt ?? 0.25;
   const minScale = options.minScale ?? (coarse ? 0.72 : 0.85);
-  const dropFps = options.dropFps ?? (coarse ? 28 : 24);
-  const recoverFps = options.recoverFps ?? (coarse ? 46 : 38);
-  const dropWindows = options.dropWindows ?? (coarse ? 2 : 3);
+  const dropFps = options.dropFps ?? 36;
+  const recoverFps = options.recoverFps ?? 54;
+  const dropWindows = options.dropWindows ?? 2;
   const recoverWindows = options.recoverWindows ?? 2;
   const stepDown = options.stepDown ?? (coarse ? 0.9 : 0.94);
   const stepUp = options.stepUp ?? 0.05;

@@ -31,6 +31,15 @@ test('观光车无按键环视，回到画面中央自动回正，不捕获鼠�
   assert.ok(Math.abs(front.pan)<.00001&&Math.abs(front.tilt+.215)<.00001);
 });
 
+test('乘车环视在 60 Hz 首帧响应超过四成，100 ms 内完成九成以上',()=>{
+  const {look,send}=prepare();
+  send('pointermove',0,270);
+  const first=look.update(1/60).pan;
+  const near=look.update(5/60).pan;
+  const end=look.update(1).pan;
+  assert.ok(first/end>.4&&near/end>.9&&near<end);
+});
+
 test('触屏只跟随按下的手指，暂停时取消捕获，重新上车重置视线',()=>{
   const {look,send,captures}=prepare();
   send('pointermove',80,10,'touch');assert.equal(look.update(1).pan,0);

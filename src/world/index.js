@@ -15,7 +15,8 @@ import { ferrisPassenger } from './ferris-ride.js';
 import { streets } from './streets.js';
 import { starHunt } from './stars.js';
 import { createAerial } from './aerial.js';
-import { computePixelRatio, createResolutionScaler } from './resolution.js';
+import { resizeBuffer, createResolutionScaler } from './resolution.js';
+import { sceneWarmup } from './warmup.js';
 
 // 把固定建筑、树木的投影烘焙一次。动态列车、轨道仪和漂浮云不烘焙，避免残影或逐帧重绘阴影。
 function plazaShadows(renderer,light){
@@ -32,7 +33,7 @@ function plazaShadows(renderer,light){
   light.shadow.intensity=.8;
   camera.updateProjectionMatrix();
 }
-function createScene(renderer){
+function createScene(renderer,paintDome){
   const scene=new T.Scene(),updates=[],texture=glowTexture();
   scene.background=new T.Color(0xffdfbc);
   scene.fog=new T.FogExp2(0xffe5d0,.0074);
@@ -42,7 +43,7 @@ function createScene(renderer){
   plazaShadows(renderer,light);
   const rim=new T.DirectionalLight(0xfff2e3,.59);
   rim.position.set(-8,7,12);scene.add(rim);
-  const sky=horizon(scene,updates);highlands(scene,updates);
+  const sky=horizon(scene,updates,paintDome);highlands(scene,updates);
   const carriage=railway(scene,updates);
   const lamps=platform(scene,texture,updates);exhibits(scene,texture,updates);
   districts(scene,texture,updates);
@@ -55,20 +56,20 @@ function createScene(renderer){
 
 // 世界按需创建一次。切换鸟瞰只改镜头，位置、跳跃和场景时间完整保留。
 // 三个模式共享同一个 WebGL 上下文，每个模式保留自己的镜头、时钟和交互范围。
-window.createEngine=()=>{
+window.createEngine=paintDome=>{
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   return {
     cover:()=>createExpress(renderer),
-    map:(...args)=>createMap(renderer,...args),
+    map:(...args)=>createMap(renderer,paintDome,...args),
     mission:(...args)=>createMission(renderer,...args)
   };
 };
-function createMap(renderer,viewport,markers,open,waterSound){
+function createMap(renderer,paintDome,viewport,markers,open,waterSound){
   const canvas=document.createElement('div');
   canvas.className='walk-canvas';
   viewport.append(canvas);
   const camera=new T.PerspectiveCamera(68,1,.075,480);
-  const {scene,updates,carriage,ferrisWheel,setSky}=createScene(renderer);
+  const {scene,updates,carriage,ferrisWheel,setSky}=createScene(renderer,paintDome);
   const rider=passenger(carriage,camera,canvas);
   const collect=starHunt(scene);
   let riding=false,ferrisRiding=false;
@@ -90,18 +91,16 @@ function createMap(renderer,viewport,markers,open,waterSound){
     onCycleSky:()=>{document.querySelector('.skies button:last-child')?.click()},
     getGain:()=>controls.gain
   });
-  // 只调整三维渲染分辨率，不缩放页面文字。跳过切屏尖峰与热身期，连续慢帧才温和微调且不跌破 0.85。
+  // 只调整三维渲染分辨率，不缩放页面文字。
   const scaler=createResolutionScaler();
-  function pixelRatio(){
-    return computePixelRatio(w,h,{scale:scaler.scale});
-  }
+  const warmup=sceneWarmup(renderer,scene,camera);
+  canvas.classList.add('warming');
   function resize(){
     if(!active)return;
     w=viewport.clientWidth;h=viewport.clientHeight;
     if(!w||!h)return;
     // 在 4K 及高分屏下保持原生清晰度，高刷新屏依旧逐帧处理输入，不在鼠标转向上人为限帧。
-    renderer.setPixelRatio(pixelRatio());
-    renderer.setSize(w,h,false);
+    resizeBuffer(renderer,w,h,scaler.scale);
     camera.aspect=w/h;
     camera.fov=flying?56:ferrisRiding?(w<h?78:72):riding?71:w<h?77:68;
     camera.near=flying?.4:.075;
@@ -145,7 +144,7 @@ function createMap(renderer,viewport,markers,open,waterSound){
     raf=requestAnimationFrame(frame);
     // 单次长掉帧不补算全部运动，避免浏览器切回前台时突然飞出一段路。
     const elapsedSeconds=(time-last)/1000;
-    if(scaler.sample(elapsedSeconds))renderer.setPixelRatio(pixelRatio());
+    if(scaler.sample(elapsedSeconds))resizeBuffer(renderer,w,h,scaler.scale);
     const dt=Math.max(0,Math.min(elapsedSeconds,.24));
     last=time;controls.move(dt);
     // 不再因 prefers-reduced-motion 把场景时钟归零：Windows 关闭“动画效果”就会触发该设置，
@@ -177,8 +176,13 @@ function createMap(renderer,viewport,markers,open,waterSound){
       renderer.toneMappingExposure=1.06;
       renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
       scaler.resetWindow();
-      resize();last=performance.now();raf=requestAnimationFrame(frame);
+      resize();
+      warmup(()=>{
+        canvas.classList.remove('warming');
+        last=performance.now();raf=requestAnimationFrame(frame);
+      });
     }else{
+      warmup(null);
       renderer.toneMapping=T.NoToneMapping;
       renderer.toneMappingExposure=1;
     }

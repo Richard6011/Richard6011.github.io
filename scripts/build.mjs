@@ -1,6 +1,7 @@
 import { build, context } from 'esbuild';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 
 // 只把展示目录打包，原始日志、证书、模型和目录外资料永远不进入产物。
 // 使用传统脚本：双击 dist/index.html 时无需服务器，也不会受 file:// 模块跨域限制。
@@ -15,6 +16,18 @@ const options = {
   entryPoints: { app: 'src/main.js', world: 'src/world/index.js' },
   outdir, bundle: true, format: 'iife', target: 'es2020',
   minify: true, legalComments: 'eof', logLevel: 'info',
+  // 将绘图线程作为源码字符串内嵌，file:// 也能用 Blob 启动，不依赖额外请求。
+  // 单独跟踪线程依赖，开发时修改笔触算法也会触发重建。
+  plugins: [{name:'inline-worker',setup(builder){
+    builder.onLoad({filter:/sky-worker\.js$/},async args=>{
+      if(args.suffix!=='?inline')return;
+      const result=await build({
+        entryPoints:[args.path],bundle:true,write:false,minify:true,metafile:true,target:'es2020'
+      });
+      return {contents:result.outputFiles[0].text,loader:'text',
+        watchFiles:Object.keys(result.metafile.inputs).map(file=>resolve(file))};
+    });
+  }}],
   // 字体和项目实拍图已由 public 复制，保留相对于 dist/app.css 的地址。
   // WebGL 从 file:// 读取外部图片会被跨域规则拦截，只把展墙小图内嵌进脚本。
   // 相册大图仍在 public，打开分组时才加载。

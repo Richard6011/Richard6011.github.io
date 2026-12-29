@@ -158,8 +158,8 @@ export function walkingControls(camera,canvas,events){
     const [rx,ry]=lookAngle(dx,dy,sensitivity,dt);dx=dy=0;
     targetYaw+=dt*(1.7*(has('ArrowLeft')-has('ArrowRight'))+edge*1.88)-rx;
     targetPitch=T.MathUtils.clamp(targetPitch+dt*1.7*(has('ArrowUp')-has('ArrowDown'))-ry,-1.28,1.31);
-    // 24 ms 指数平滑：保持第一人称跟手度，同时抹平 125 Hz 鼠标与 144/180 Hz 屏幕间的采样拍频卡顿。
-    const lookK=dt<=0?1:1-Math.exp(-dt/.024);
+    // 12 ms 时间常数让 60 Hz 首帧完成约 75% 的转向，高刷时仍能滤去采样间的抖动。
+    const lookK=dt<=0?1:1-Math.exp(-dt/.012);
     yaw+=(targetYaw-yaw)*lookK;
     pitch+=(targetPitch-pitch)*lookK;
 
@@ -168,8 +168,8 @@ export function walkingControls(camera,canvas,events){
     const c=Math.cos(yaw),s=Math.sin(yaw);
     const topSpeed=shift||has('ShiftLeft')||has('ShiftRight')?motion.run:axis.lengthSq()?motion.touch:motion.walk;
     const goalX=(c*a+s*b)*inputScale*topSpeed, goalZ=(c*b-s*a)*inputScale*topSpeed;
-    // 地面启停采用 16/18 s⁻¹ 指数加减速（约 0.1 s 过渡），消除 0↔满速硬切的顿挫，同时保持干脆刹车不打滑。
-    const rate=!player.ground?7.5:mag>1e-4?16:18;
+    // 地面启停约 90 ms 接近目标速度，空中保留原有惯性以免改变跳台手感。
+    const rate=!player.ground?7.5:mag>1e-4?25:29;
     const velK=dt<=0?1:1-Math.exp(-dt*rate);
     vx+=(goalX-vx)*velK;
     vz+=(goalZ-vz)*velK;

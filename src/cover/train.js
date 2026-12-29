@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {Shapes,glow,glowTexture} from '../world/shapes.js';
 import {isCoarsePointer,textureAnisotropy} from '../world/resolution.js';
+import {trainLights} from './lights.js';
 
 const red=0xe9361d,orange=0xff792b,ivory=0xfff5d6,steel=0x203854,black=0x0b2034,glass=0x14456a;
 const xAxis=[0,0,Math.PI/2],zAxis=[Math.PI/2,0,0];
@@ -40,6 +41,10 @@ function cab(s,halo){
   for(const k of [-1,1]){
     s.soft(glass,k*.697,2.62,4.948,1.27,1.01,.082,[-.095,0,0]);
     s.box(0x32709b,k*.697,2.8,4.978,1.19,.44,.018,[-.095,0,0]);
+    // 挡风玻璃窄斜光带，避开下方雨刷。复用车身实例批次，无额外贴图。
+    for(const [shift,w] of [[0,.1],[.135,.034]]){
+      s.box(0x5682ad,k*.697+.14+shift,2.8,4.985,w,.52,.013,[-.095,0,-.56]);
+    }
     s.beam(black,[k*.275,2.16,5.052],[k*.95,2.48,5.025],.018);
     s.beam(black,[k*.67,2.26,5.043],[k*1.14,2.63,5.005],.023);
     s.beam(steel,[k*1.45,3.12,4.31],[k*1.91,3.08,4.36],.037);
@@ -47,7 +52,7 @@ function cab(s,halo){
     for(const [d,r,c] of [[5.05,.285,steel],[5.104,.232,ivory],[5.146,.195,0xffec99],[5.19,.149,0xfffdec]]){
       s.tube(c,k*1.091,1.72,d,r,.068,zAxis,d>5.13);
     }
-    glow(s.node,halo,0xffcb54,k*1.091,1.72,5.255,1.73,.67);
+    glow(s.node,halo,0xffcb54,k*1.091,1.72,5.36,2.18,.85);
     s.orb(0xff5030,k*1.29,3.31,4.91,.066,.063,.047,true);
     for(let j=0;j<3;j++)s.box(ivory,k*(.47+.058*j),1.58+j*.072,5.088,.38+.094*j,.04,.044);
   }
@@ -58,7 +63,7 @@ function cab(s,halo){
   destination(s.node,1.608,1.842,3.249,1.01,.218,'LEVI   01','#c33127','#fff5d6',true);
 }
 export function train(scene){
-  const cars=[],halo=glowTexture();
+  const cars=[],halo=glowTexture(),lights=trainLights(halo);
   for(let j=0;j<7;j++){
     const s=new Shapes(scene);
     s.soft(ivory,0,2.08,0,3.15,3.06,9.3);
@@ -105,17 +110,23 @@ export function train(scene){
     }
     if(j===0)cab(s,halo);
     const car=s.finish();onTrack(car,-9.76*j);cars.push(car);
+    lights.install(car,j===0);
   }
-  return t=>cars.forEach((car,i)=>{car.position.y=.019*Math.sin(t*3.2-i*.7);car.rotation.z=.007*Math.sin(t*1.6-i*.37)});
+  return {
+    setSky:lights.setSky,
+    update:t=>cars.forEach((car,i)=>{car.position.y=.019*Math.sin(t*3.2-i*.7);car.rotation.z=.007*Math.sin(t*1.6-i*.37)})
+  };
 }
 
 export function viaduct(scene){
   const s=new Shapes(scene);s.node.position.x=radius;
   const n=480,step=2*Math.PI/n;
-  for(let i=0;i<n;i++){
+  // 镜头固定跟随车头，桥面每 12 段循环一次。保留车尾之后的延伸段和
+  // 近端一整周期余量，避免把背后几百段桥墩一起送入同一批实例绘制。
+  for(let i=-96;i<=48;i++){
     const a=i*step;
-    function block(c,x,y,w,h,len){
-      s.box(c,-Math.cos(a)*(radius-x),y,Math.sin(a)*(radius-x),w,h,len,[0,a,0]);
+    function block(c,x,y,w,h,len,lit=false){
+      s.box(c,-Math.cos(a)*(radius-x),y,Math.sin(a)*(radius-x),w,h,len,[0,a,0],lit);
     }
     block(0x354c66,0,-.54,4.51,.592,1.04);
     block(0x61829a,0,-1.26,3.9,.924,1.036);
@@ -124,6 +135,9 @@ export function viaduct(scene){
     for(const k of [-1,1]){
       block(0xafb6b5,k*1.069,-.062,.138,.147,1.03);
       block(0xf8d9a8,k*2.245,-.369,.129,.167,1.042);
+      // 周期与桥墩间隔整除，桥面循环时不会错灯或闪烁。
+      block(0xffb357,k*2.292,-.338,.055,.051,1.042,true);
+      if(i%3===0)block(0xffe9ae,k*2.245,-.24,.13,.075,.39,true);
       block(0x1a3750,k*1.971,-1.194,.106,.86,.115);
       if(i%12===0){
         block(0xf7d7ab,k*2.25,-.59,.145,.415,.335);

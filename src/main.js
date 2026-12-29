@@ -9,6 +9,7 @@ import {soundscape} from './media.js';
 import {places} from './data.js';
 import {createPanels} from './panels.js';
 import {createSkyController,panoramas} from './cover/sky.js';
+import {paintNight,paintDome} from './cover/sky-jobs.js';
 import {initLanding} from './landing.js';
 
 const $=selector=>document.querySelector(selector);
@@ -55,16 +56,17 @@ const ready=new Promise(resolve=>{
   const script=document.createElement('script');
   // 与预加载共用带版本的地址，避免新版主页配到上一次发布的三维场景。
   script.src=$('#world-preload').href;
-  script.onload=()=>{
-    try{engine=window.createEngine();express=engine.cover();express.setSky(sky);sync()}
+  script.onload=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    // 先让标题和按钮完成一次绘制，避免 WebGL 初始化阻塞首屏文字。
+    try{engine=window.createEngine(paintDome);express=engine.cover();express.setSky(sky);sync()}
     catch(error){console.warn('三维预览不可用',error)}
     resolve();
-  };
+  }));
   script.onerror=()=>resolve();
   document.head.append(script);
 });
 
-const skyView=createSkyController($('#weather'));
+const skyView=createSkyController($('#weather'),paintNight);
 function changeSky(step=0){
   sky=(sky+step+panoramas.length)%panoramas.length;
   $('#sky-name').textContent=panoramas[sky].name;

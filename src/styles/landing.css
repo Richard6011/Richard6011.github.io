@@ -1,7 +1,7 @@
 /* 滚动叙事主页样式：与首屏 3D 云海列车衔接，在进入 3D 广场或赛场时由 html.in-scene 锁定视口。 */
 #scroll-progress{
-  position:fixed;top:0;left:0;height:2.5px;width:0;z-index:95;
-  background:linear-gradient(90deg,var(--accent),#5eead4);
+  position:fixed;top:0;left:0;height:2.5px;width:100%;z-index:95;transform-origin:left;transform:scaleX(0);
+  background:linear-gradient(90deg,var(--accent),#9fbfff);
   box-shadow:0 0 12px rgba(255,218,134,.55);
   pointer-events:none;
 }
@@ -48,12 +48,13 @@ nav a.active,nav a:hover{color:var(--accent)}
     linear-gradient(180deg,#03275761,transparent 18%,transparent 66%,#07111d 100%),
     linear-gradient(90deg,#051e3fd4 0,#0521478c 32%,transparent 58%);
 }
+#hero .scenery{background:radial-gradient(ellipse at 70% 35%,#1f3967,#07111d 78%)}
 /* 星夜环线：在前景文字与按钮区叠加柔和暗色径向遮罩，压低背景干扰同时保留右上涡旋星空的通透质感 */
 html[data-scene="night"] #hero .scenery:after{
   background:
-    radial-gradient(ellipse 52% 66% at 24% 49%,rgba(5,11,24,.78) 0%,rgba(6,14,30,.46) 52%,rgba(7,17,29,0) 84%),
+    radial-gradient(ellipse 45% 61% at 23% 49%,rgba(5,11,24,.76) 0%,rgba(6,14,30,.45) 52%,rgba(7,17,29,0) 84%),
     linear-gradient(180deg,rgba(4,10,24,.42) 0%,transparent 16%,transparent 64%,rgba(7,17,29,.82) 88%,#07111d 100%),
-    linear-gradient(90deg,rgba(5,11,24,.64) 0%,rgba(6,14,30,.28) 38%,transparent 64%);
+    linear-gradient(90deg,rgba(5,11,24,.55) 0%,rgba(6,14,30,.22) 38%,transparent 56%);
 }
 #hero .hero{
   position:absolute;left:var(--gutter);top:48%;transform:translateY(-48%);
@@ -91,6 +92,16 @@ html[data-scene="night"] #hero .scenery:after{
   position:absolute;bottom:clamp(22px,4.4vh,52px);left:var(--gutter);right:5.2vw;z-index:3;
   display:flex;align-items:center;justify-content:space-between;gap:18px;
 }
+#hero .board:has(+ #shot:not([hidden])){margin-right:0}
+#shot{
+  display:flex;align-items:center;gap:10px;margin-right:auto;color:#fffaf0;
+  padding:10px 15px;border:1px solid #ffda8659;border-radius:24px;
+  background:#08172c99;font-size:14px;white-space:nowrap;
+}
+#shot b{font-weight:500;letter-spacing:.06em}
+#shot span:first-child{color:var(--accent)}
+#shot span:last-child{font-size:12px;opacity:.75}
+#shot:hover{color:var(--accent);border-color:var(--accent);background:#142d48}
 .scroll-cue{
   display:inline-flex;align-items:center;gap:9px;text-decoration:none;
   font:600 11.5px/1 Consolas,"Microsoft YaHei UI",monospace;
@@ -109,7 +120,7 @@ html[data-scene="night"] #hero .scenery:after{
 
 /* ============ 滚动叙事主体 ============ */
 .landing{
-  --bg:#07111d;--muted:#9fb4c8;--teal:#5eead4;--coral:#ff8a65;--l-line:rgba(255,255,255,.13);
+  --bg:#07111d;--muted:#9fb4c8;--blue:#9fbfff;--coral:#ff8a65;--l-line:rgba(255,255,255,.13);
   --proj-ink:#ffda86;
   background:var(--bg);color:var(--paper);
 }
@@ -370,8 +381,21 @@ button.tag-chip:hover{background:var(--accent);color:var(--ink);border-color:var
 .foot-nav a:hover,.foot-nav button:hover{color:var(--accent)}
 
 /* 响应式覆盖：窄屏和矮横屏保证首屏与各节均不挤压 */
+@media(max-width:1080px){
+  .scroll-cue{display:none}
+}
+@media(min-width:961px) and (max-width:1150px){
+  nav{gap:1.45vw}
+  nav a,nav button{white-space:nowrap;font-size:13px}
+}
 @media(max-width:960px){
-  #hero .hero{width:calc(100vw - 2*var(--gutter))}
+  #hero .hero{width:45vw}
+  #hero .eyebrow{letter-spacing:.12em;font-size:10px;gap:8px}
+  #hero .hero-actions{gap:8px}
+  #hero .primary,#hero .secondary{font-size:13px;padding:0 13px}
+  #hero footer{gap:10px}
+  nav a{padding:11px 18px}
+  nav a:after{display:none}
   .overture-grid,.l-sec-head,.stack-grid,.stage-card{grid-template-columns:1fr}
   .stage-col{position:relative;top:0;height:auto;min-height:360px}
   .chapter{min-height:auto;opacity:1;padding:28px 0}
@@ -383,14 +407,14 @@ button.tag-chip:hover{background:var(--accent);color:var(--ink);border-color:var
   .award-medal{display:none}
   .award-prize{grid-column:2;text-align:left}
 }
-@media(max-width:720px){
+@media(max-width:720px),(orientation:portrait){
   html[data-scene="night"] #hero .scenery:after{
     background:
       radial-gradient(ellipse 95% 56% at 50% 72%,rgba(5,11,24,.84) 0%,rgba(6,14,30,.52) 55%,rgba(7,17,29,0) 86%),
       linear-gradient(180deg,rgba(4,10,24,.36) 0%,transparent 16%,transparent 42%,rgba(6,13,28,.64) 66%,#07111d 100%);
   }
-  #hero{min-height:580px}
-  #hero .hero{top:auto;bottom:108px;transform:none}
+  #hero{min-height:568px}
+  #hero .hero{width:calc(100% - 2*var(--gutter));top:auto;bottom:clamp(80px,12vh,120px);transform:none}
   #hero h1{font-size:clamp(58px,16vw,92px);margin:10px 0 12px}
   #hero .hero p{font-size:clamp(13.5px,3.6vw,15.5px);line-height:1.8}
   #hero .hero-actions{margin-top:16px;gap:10px}
@@ -399,19 +423,40 @@ button.tag-chip:hover{background:var(--accent);color:var(--ink);border-color:var
   .plaza-mini .pm-ico{width:34px;height:34px}
   .plaza-mini b{font-size:13px}
   .plaza-mini small{font-size:11.5px}
+  #shot{padding:9px;margin:0}
+  #shot b,#shot span:last-child,#hero .board,.ticket [data-icon=arrow]{display:none}
+  #hero .ticket{gap:7px;padding:10px}
   .scroll-cue{display:none}
   #hero footer{bottom:max(20px,env(safe-area-inset-bottom));left:var(--gutter);right:var(--gutter)}
-  nav a{padding:11px 18px}
-  nav a:after{display:none}
+}
+@media(max-width:360px){
+  #hero footer{gap:5px}
+  #hero .ticket{padding:10px 7px}
+  #hero .eyebrow{font-size:9px;letter-spacing:.08em}
+  #hero .hero p{font-size:12.5px}
+}
+/* 短屏保留底部换景和机位入口，收紧文案间距，避免车头和标题相互遮挡。 */
+@media(max-height:700px) and (orientation:portrait){
+  #hero .hero{bottom:74px}
+  #hero h1{font-size:min(15vw,8vh);margin:6px 0}
+  #hero .hero-actions{margin-top:10px}
+  #hero .plaza-mini{margin-top:8px;padding-block:6px}
+  #hero footer{bottom:max(12px,env(safe-area-inset-bottom))}
 }
 @media(max-height:610px) and (orientation:landscape){
-  #hero{min-height:460px}
-  #hero .hero{top:46%;bottom:auto;transform:translateY(-46%)}
+  #hero{min-height:360px}
+  #hero .hero{width:46vw;top:46%;bottom:auto;transform:translateY(-46%)}
   #hero h1{font-size:min(14vh,9vw);margin:6px 0 8px}
   #hero .hero p{font-size:13px;line-height:1.62}
   #hero .hero-actions{margin-top:12px}
+  #hero .primary,#hero .secondary{height:39px}
   .plaza-mini{display:none}
   #hero footer{bottom:14px}
+}
+@media(max-width:720px) and (orientation:landscape){
+  #hero .eyebrow{display:none}
+  #hero .primary,#hero .secondary{font-size:12px;padding:0 10px}
+  #hero .hero p{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}

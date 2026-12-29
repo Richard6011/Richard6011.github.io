@@ -1,10 +1,10 @@
 import { computePixelRatio } from '../world/resolution.js';
-import { bakeStarryScene, renderStarryFrame, starryPixelRatio } from './starry.js';
+import { renderStarryFrame, starryPixelRatio } from './starry.js';
 
 // 三组调色同时用于远景、车身环境光与雾。
 // 星夜环线（索引 2）改用深群青、午夜蓝与克制暖琥珀星光，避免高饱和亮青带来的廉价荧光感。
 export const panoramas=[
-  {name:'晴空海岸',sky:['#1065b5','#33ade6','#a1efff','#fff7ce'],glow:'#fff2ac',cloud:['#fffef2','#cef3ff','#89c8ee'],sea:['#69dbeb','#168ac0','#0e5c98'],land:['#8bc8da','#50a7c5','#27799d'],fill:0xd6ecff,sun:0xfff1d9,fog:0xb7e4f6},
+  {name:'晴空海岸',sky:['#1065b5','#5299ea','#bbdfff','#fff7ce'],glow:'#fff2ac',cloud:['#fffef2','#cef3ff','#89c8ee'],sea:['#7cb4ed','#226abb','#153d82'],land:['#9ebcde','#638fcd','#385e9e'],fill:0xd6ecff,sun:0xfff1d9,fog:0xb7e4f6},
   {name:'落日航线',sky:['#463f88','#bf7db0','#ffac82','#ffea99'],glow:'#ffe093',cloud:['#ffeabc','#ffb496','#ac6a93'],sea:['#fdc795','#bc7696','#363868'],land:['#dc90a2','#a8688f','#5c4b79'],fill:0xffbbbc,sun:0xffca74,fog:0xffb68b},
   {name:'星夜环线',sky:['#050c1f','#0a1838','#112652','#193563'],glow:'#e4be73',cloud:['#355888','#1d3766','#0e1d40'],sea:['#122749','#09172e','#07111d'],land:['#0d1e3d','#09152c','#060f20'],fill:0x5c7eb8,sun:0xf2d9a2,fog:0x10203d}
 ];
@@ -75,101 +75,69 @@ function paintClassicSky(canvas,index){
   for(let i=0;i<16;i++)cloud(w*i/15,h+u*(.08+rand()*.22),u*(.18+rand()*.24));
 }
 
-export function paintSky(canvas,index){
-  if(index===2){
-    const cssW=canvas.clientWidth||innerWidth,cssH=canvas.clientHeight||innerHeight;
-    const ratio=starryPixelRatio(cssW,cssH);
-    const w=canvas.width=Math.round(cssW*ratio),h=canvas.height=Math.round(cssH*ratio);
-    const baked=bakeStarryScene(w,h);
-    renderStarryFrame(canvas.getContext('2d'),baked,0);
-    return baked;
-  }
-  paintClassicSky(canvas,index);
-  return null;
-}
-
-// 首屏天幕控制器：
-// 星夜模式采用“离屏油画底图 + 轻量呼吸笔触”双层结构，并限制到 ~26 fps，
-// 在离开首屏、打开面板、切后台或用户开启减少动态效果时自动停帧，保证滚动与首屏零负担。
-export function createSkyController(canvas){
+// 静态油画与动态星光分层。动态层按 CSS 像素绘制，微光无需重复填满高分屏。
+export function createSkyController(canvas,paintNight){
   const ctx=canvas.getContext('2d');
-  const reduce=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false};
-  const FRAME_INTERVAL_MS=38; // ~26 fps：足够呈现极缓慢的油画呼吸流动，同时减少 2D 重绘开销
-
-  let skyIndex=2;
-  let active=true;
-  let raf=0;
-  let clock=0;
-  let lastTick=0;
-  let baked=null;
-  let bakedW=0,bakedH=0;
-
-  function stop(){
-    if(raf){cancelAnimationFrame(raf);raf=0}
-  }
-
-  function ensureStarryBaked(force=false){
-    const cssW=canvas.clientWidth||innerWidth,cssH=canvas.clientHeight||innerHeight;
-    const ratio=starryPixelRatio(cssW,cssH);
-    const w=Math.max(1,Math.round(cssW*ratio)),h=Math.max(1,Math.round(cssH*ratio));
-    if(!force&&baked&&w===bakedW&&h===bakedH)return;
-    canvas.width=bakedW=w;
-    canvas.height=bakedH=h;
-    baked=bakeStarryScene(w,h);
-    renderStarryFrame(ctx,baked,clock);
-  }
+  const overlay=document.createElement('canvas'),light=overlay.getContext('2d');
+  overlay.id='starlight';canvas.after(overlay);
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)');
+  let active=false,skyIndex=2,baked=null,pending=false,shown='',timer,raf,clock=0,last=0;
 
   function step(now){
-    raf=0;
-    if(!active||skyIndex!==2||reduce.matches||!baked)return;
     raf=requestAnimationFrame(step);
-    const deltaMs=now-lastTick;
-    if(deltaMs<FRAME_INTERVAL_MS)return;
-    // 限幅单帧时间差，避免标签页切换回来时笔触瞬间跳变
-    const dt=Math.min(0.12,Math.max(0,deltaMs/1000));
-    lastTick=now;
-    clock+=dt;
-    renderStarryFrame(ctx,baked,clock);
+    // 油画笔触一个周期约半分钟，20 Hz 足够平滑，列车仍按屏幕刷新率运行。
+    if(now-last<49)return;
+    clock+=Math.min(.12,(now-last)/1000);last=now;
+    renderStarryFrame(light,baked,clock);
   }
-
-  function syncLoop(){
-    stop();
-    if(active&&skyIndex===2&&!reduce.matches){
-      ensureStarryBaked(false);
-      lastTick=performance.now();
+  function sync(){
+    clearTimeout(timer);
+    cancelAnimationFrame(raf);
+    if(!active)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    const night=skyIndex===2;
+    const ratio=night?starryPixelRatio(w,h):computePixelRatio(w,h,{mode:'2d'});
+    const width=Math.round(w*ratio),height=Math.round(h*ratio);
+    const key=[skyIndex,width,height].join('/');
+    overlay.hidden=!night||reduce.matches||shown!==key;
+    if(!night){
+      if(shown!==key)paintClassicSky(canvas,skyIndex);
+      shown=key;return;
+    }
+    if(baked?.layout.width!==width||baked.layout.height!==height){
+      // 最多一个在途任务。完成后重新核对当前尺寸与时段，旧结果不能覆盖新选择。
+      if(!pending){
+        pending=true;
+        paintNight(width,height).then(result=>{
+          pending=false;
+          baked?.baseCanvas.close?.();
+          baked=result;
+          sync();
+        });
+      }
+      return;
+    }
+    if(shown!==key){
+      canvas.width=width;canvas.height=height;
+      ctx.drawImage(baked.baseCanvas,0,0);
+      // 大屏上也不让动态层超过 120 万像素，底图保持原有清晰度。
+      const scale=Math.min(1,Math.sqrt(1_200_000/(w*h)));
+      overlay.width=Math.round(w*scale);overlay.height=Math.round(h*scale);
+      light.setTransform(overlay.width/width,0,0,overlay.height/height,0,0);
+      shown=key;
+    }
+    if(!reduce.matches){
+      overlay.hidden=false;
+      last=performance.now();
       raf=requestAnimationFrame(step);
     }
   }
-
-  if(typeof reduce.addEventListener==='function'){
-    reduce.addEventListener('change',()=>syncLoop());
-  }
-
+  reduce.addEventListener?.('change',sync);
   return {
-    setSky(index,force=false){
-      skyIndex=index;
-      if(index===2){
-        ensureStarryBaked(force);
-        syncLoop();
-      }else{
-        stop();
-        baked=null;bakedW=0;bakedH=0;
-        paintClassicSky(canvas,index);
-      }
-    },
-    resize(){
-      if(skyIndex===2){
-        ensureStarryBaked(false);
-        syncLoop();
-      }else{
-        paintClassicSky(canvas,skyIndex);
-      }
-    },
-    active(on){
-      if(active===on)return;
-      active=on;
-      if(on&&skyIndex===2)ensureStarryBaked(false);
-      syncLoop();
-    }
+    setSky(index){skyIndex=index;sync()},
+    // 连续缩放或手机地址栏收起时先复用旧图，尺寸稳定后再烘焙。
+    resize(){clearTimeout(timer);timer=setTimeout(sync,120)},
+    active(on){if(active!==on){active=on;sync()}}
   };
 }

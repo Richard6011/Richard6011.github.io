@@ -6,7 +6,7 @@ import {community} from './aic.js';
 import {balance} from './h.js';
 import {recon} from './recon.js';
 import {capture} from './capture.js';
-import {computePixelRatio} from '../world/resolution.js';
+import {resizeBuffer} from '../world/resolution.js';
 
 const factories={aic:community,ball:balance,robo:recon,ws63:capture};
 const vehicleViews=['旁观','车载','俯视','部件'];
@@ -105,8 +105,7 @@ export function createMission(renderer,root,id,{exit,switchTo,archive}){
     if(!active)return;
     const w=screen.clientWidth,h=screen.clientHeight;
     if(!w||!h)return;
-    renderer.setPixelRatio(computePixelRatio(w,h));
-    renderer.setSize(w,h,false);camera.aspect=w/h;dirty=true;
+    resizeBuffer(renderer,w,h);camera.aspect=w/h;dirty=true;
   }
   const observer=new ResizeObserver(resize);observer.observe(screen);
   const center=new T.Vector3();

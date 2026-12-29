@@ -25,7 +25,7 @@ export const showcaseProjects = [
     img: './assets/gallery/aic.webp'
   },
   {
-    id: 'robo', short: '侦查机器人', index: '02 / 05', ink: '#5eead4', award: '全国二等奖 · RoboCup 中国赛',
+    id: 'robo', short: '侦查机器人', index: '02 / 05', ink: '#9fbfff', award: '全国二等奖 · RoboCup 中国赛',
     title: 'RoboCup 公共安全侦查机器人',
     role: '分工：上位机视觉、路径绕行与串口协同控制',
     desc: '3.2 × 4.4 米的场地，RK3588 负责前视道路分割、纯追踪循迹和障碍绕行，进短涵洞后再翻云台拍两侧图卡。',
@@ -187,15 +187,15 @@ function template() {
                   <defs>
                     <linearGradient id="pipe-g1" x1="0" y1="0" x2="1" y2="1">
                       <stop offset="0%" stop-color="#ffda86" stop-opacity=".28"/>
-                      <stop offset="100%" stop-color="#5eead4" stop-opacity=".1"/>
+                      <stop offset="100%" stop-color="#9fbfff" stop-opacity=".1"/>
                     </linearGradient>
                   </defs>
                   <path class="flow-line" d="M260 88 V130 M260 198 V240 M155 280 H365" stroke="#ffda86" stroke-width="2.2"/>
                   <rect x="70" y="22" width="380" height="66" rx="14" fill="url(#pipe-g1)" stroke="#ffda86" stroke-opacity=".55"/>
                   <text x="94" y="50" fill="#ffda86" font-size="11" font-family="Consolas">01 / PERCEPTION</text>
                   <text x="94" y="72" fill="#fffaf0" font-size="16" font-weight="700">YOLO11n · 道路分割 · OpenCV · OCR</text>
-                  <rect x="70" y="132" width="380" height="66" rx="14" fill="rgba(16,38,62,.88)" stroke="#5eead4" stroke-opacity=".55"/>
-                  <text x="94" y="160" fill="#5eead4" font-size="11" font-family="Consolas">02 / HOST &amp; POST-PROCESS</text>
+                  <rect x="70" y="132" width="380" height="66" rx="14" fill="rgba(16,38,62,.88)" stroke="#9fbfff" stroke-opacity=".55"/>
+                  <text x="94" y="160" fill="#9fbfff" font-size="11" font-family="Consolas">02 / HOST &amp; POST-PROCESS</text>
                   <text x="94" y="182" fill="#fffaf0" font-size="16" font-weight="700">RK3588 (RKNN) · 香橙派上位机 · 状态机</text>
                   <rect x="44" y="242" width="198" height="78" rx="14" fill="rgba(16,38,62,.88)" stroke="#ff8a65" stroke-opacity=".55"/>
                   <text x="64" y="270" fill="#ff8a65" font-size="11" font-family="Consolas">03 / MCU CONTROL</text>
@@ -224,7 +224,7 @@ function template() {
                     <line x1="36" y1="24" x2="36" y2="216" stroke="rgba(255,255,255,.22)"/>
                     <line x1="36" y1="216" x2="460" y2="216" stroke="rgba(255,255,255,.22)"/>
                     <text x="410" y="112" fill="#ffda86" font-size="11" font-family="Consolas">零点 0 cm</text>
-                    <path id="ball-curve" d="" stroke="#5eead4" stroke-width="3" stroke-linecap="round"/>
+                    <path id="ball-curve" d="" stroke="#9fbfff" stroke-width="3" stroke-linecap="round"/>
                   </svg>
                   <div class="plot-cap"><span>钢球位置响应 x(t)</span><span id="ball-caption"></span></div>
                 </div>
@@ -440,7 +440,10 @@ export function initLanding({ root, header, progress, enter, project, openPanel,
   const secIds = ['overture', 'stack', 'projects', 'awards-sec', 'gallery-sec'];
 
   // 序章分镜切换：按离视口中线最近的章节高亮
+  let chapterIndex=-1;
   function setChapter(i) {
+    if(i===chapterIndex)return;
+    chapterIndex=i;
     chapters.forEach((el, k) => el.classList.toggle('active', k === i));
     diagrams.forEach((el, k) => el.classList.toggle('active', k === i));
     dDots.forEach((el, k) => el.classList.toggle('active', k === i));
@@ -603,14 +606,7 @@ status  : running right in front of you</pre>
     if (document.documentElement.classList.contains('in-scene')) return;
     const y = window.scrollY;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    if (progress) progress.style.width = (y / maxScroll * 100).toFixed(2) + '%';
-    header?.classList.toggle('scrolled', y > 40);
-
-    const nextHero = y < window.innerHeight * 1.15;
-    if (nextHero !== heroVisible) {
-      heroVisible = nextHero;
-      onHeroChange?.(heroVisible);
-    }
+    const nextHero = y < document.getElementById('hero').offsetHeight;
 
     const mid = window.innerHeight * .48;
     let bestChap = 0, bestDist = Infinity;
@@ -619,14 +615,13 @@ status  : running right in front of you</pre>
       const dist = Math.abs((r.top + r.bottom) / 2 - mid);
       if (dist < bestDist) { bestDist = dist; bestChap = i; }
     });
-    setChapter(bestChap);
-
+    let nextProject;
     if (window.innerWidth > 960) {
       const r = track.getBoundingClientRect();
       const span = Math.max(1, track.offsetHeight - window.innerHeight);
       if (r.top <= 64 && r.bottom >= window.innerHeight) {
         const ratio = Math.min(.999, Math.max(0, (64 - r.top) / span));
-        renderProject(Math.min(showcaseProjects.length - 1, Math.floor(ratio * showcaseProjects.length)));
+        nextProject=Math.min(showcaseProjects.length - 1, Math.floor(ratio * showcaseProjects.length));
       }
     }
 
@@ -635,10 +630,20 @@ status  : running right in front of you</pre>
       const el = document.getElementById(id);
       if (el && el.getBoundingClientRect().top <= window.innerHeight * .38) cur = '#' + id;
     }
+    // 几何信息全部读完再改写 DOM，避免滚动时交替读写触发多次同步布局。
+    if (progress) progress.style.transform = 'scaleX('+Math.min(1,Math.max(0,y/maxScroll))+')';
+    header?.classList.toggle('scrolled', y > 40);
+    setChapter(bestChap);
+    if(nextProject!==undefined)renderProject(nextProject);
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === cur));
+    if (nextHero !== heroVisible) {
+      heroVisible = nextHero;
+      onHeroChange?.(heroVisible);
+    }
   }
 
   window.addEventListener('scroll', syncScroll, { passive: true });
+  window.addEventListener('resize',syncScroll);
   syncScroll();
 
   return {

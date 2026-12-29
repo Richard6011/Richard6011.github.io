@@ -32,11 +32,14 @@ test('桌面端自适应分辨率保守保画质（下限 0.85），移动端优
   assert.equal(desktop.sample(1.8), false);
   assert.equal(desktop.scale, 1);
 
-  // 2.5s 热身期即使帧率较低也不误降档
+  // 热身及首个低帧窗口不误降档，持续低帧在 3.6 秒内开始降档
   for (let i = 0; i < 40; i++) {
     assert.equal(desktop.sample(0.06), false);
   }
   assert.equal(desktop.scale, 1);
+
+  for(let i=0;i<20;i++)desktop.sample(.06);
+  assert.ok(desktop.scale<1);
 
   // 持续低帧（~16 fps）最低停在 0.85
   for (let i = 0; i < 400; i++) desktop.sample(0.062);
